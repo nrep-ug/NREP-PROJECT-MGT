@@ -7,7 +7,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import { useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/useCleanCooking';
 import { epcSalesSeries, marketLabel } from '@/lib/cleanCooking/marketDomain';
 import { ACCESS_RADIUS_KM, MAP_SITES, overlappingSites, sitesBySettlement } from '@/lib/cleanCooking/mapSites';
-import { TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
+import { TRAINING_BY_LOCATION, TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
@@ -25,6 +25,11 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 
 // Leaflet touches `window`, so the maps load in the browser only.
 const SitesMap = dynamic(() => import('./SitesMap'), {
+  ssr: false,
+  loading: () => <div className={styles.mapBox} style={{ display: 'grid', placeItems: 'center' }}><Spinner animation="border" size="sm" /></div>,
+});
+
+const TrainingMap = dynamic(() => import('./TrainingMap'), {
   ssr: false,
   loading: () => <div className={styles.mapBox} style={{ display: 'grid', placeItems: 'center' }}><Spinner animation="border" size="sm" /></div>,
 });
@@ -234,7 +239,22 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
             <MetricCard label="Community trainings held" value={fmt(TRAINING.trainings)} hint="So far, November 2026" icon="bi-calendar-check" />
           </div>
         </div>
-        <TrainingChart />
+        <div className={styles.chartGrid}>
+          <div>
+            <div className="small fw-bold text-muted text-uppercase mb-2">By location</div>
+            <TrainingChart />
+          </div>
+          <div>
+            <div className="small fw-bold text-muted text-uppercase mb-2">Where they were trained</div>
+            <TrainingMap
+              rows={TRAINING_BY_LOCATION}
+              registeredByDistrict={Object.fromEntries(champions.byDistrict.map((d) => [d.district.toLowerCase(), d.champions]))}
+            />
+            <p className="small text-muted mt-2 mb-0">
+              Each circle is a training town: the bigger it is, the more people trained there. Blue is trained by NREP, green by champions. Hover or tap a circle for its training activities.
+            </p>
+          </div>
+        </div>
       </SectionCard>
 
       {epcSales.total > 0 && (

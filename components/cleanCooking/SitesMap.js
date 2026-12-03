@@ -16,7 +16,7 @@ const SECONDARY = '#14B8A6';
 const PRIMARY = '#054653';
 
 // Uganda, so the first map always reads as "where in the country".
-const UGANDA_BOUNDS = [[-1.55, 29.5], [4.25, 35.05]];
+export const UGANDA_BOUNDS = [[-1.55, 29.5], [4.25, 35.05]];
 
 const KM_PER_DEG_LAT = 111.32;
 
@@ -65,7 +65,7 @@ function SiteDetails({ site, radiusKm }) {
   );
 }
 
-function BaseLayers() {
+export function BaseLayers() {
   return (
     <LayersControl position="topright">
       <LayersControl.BaseLayer checked name="Satellite">

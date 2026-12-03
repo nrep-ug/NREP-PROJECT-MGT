@@ -10,6 +10,13 @@ test('tracker totals: NREP-trained and champion-trained are kept apart', () => {
   assert.equal(s.trainings, 18);
 });
 
+test('every training location has a map position inside Uganda', () => {
+  for (const r of TRAINING_BY_LOCATION) {
+    assert.ok(r.lat > -1.5 && r.lat < 4.25, `${r.location} latitude`);
+    assert.ok(r.lng > 29.5 && r.lng < 35.05, `${r.location} longitude`);
+  }
+});
+
 test('share of locations where ToTs train others matches the tracker (63.64%)', () => {
   const s = summarizeTraining();
   assert.equal(s.activeLocations, 7);
