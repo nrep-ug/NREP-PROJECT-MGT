@@ -131,11 +131,15 @@ test('exhibitions: NREP only, need first and last day, counted inside the NREP t
     { ...base, total: 100, male: 50, female: 50 },
     { ...expo, total: 1898, male: 676, female: 1222 },
   ]);
-  // 1,898 counted × 0.8 × 3 days = 4,555; breakdowns scale with it.
-  assert.equal(nrep.total, 100 + 4555);
+  // Default: the numbers actually recorded; the estimate is reported beside them.
+  assert.equal(nrep.total, 100 + 1898);
   assert.equal(nrep.events, 2);
-  assert.deepEqual(nrep.exhibitions, { events: 1, counted: 1898, people: 4555 });
-  assert.equal(nrep.sex.male + nrep.sex.female, nrep.total);
+  assert.deepEqual(nrep.exhibitions, { events: 1, counted: 1898, estimated: 4555 });
+  // Estimates view: 1,898 × 0.8 × 3 days = 4,555; breakdowns scale with it.
+  const { summarizeParticipants } = require('../lib/cleanCooking/participantDomain');
+  const est = summarizeParticipants([{ ...expo, total: 1898, male: 676, female: 1222, age18to24: 342, age25to35: 607, age36plus: 949, ugandan: 1898 }], { estimates: true });
+  assert.equal(est.total, 4555);
+  assert.equal(est.sex.male + est.sex.female, 4555);
 });
 
 test('exhibition reach: counted × 0.8 × days, both ends included; 1 day without a span', () => {
