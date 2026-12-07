@@ -23,7 +23,7 @@ import { useProjectMilestones } from '@/hooks/useProjects';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { PARTICIPANT_OPTIONS, participantLabel } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached } from '@/lib/cleanCooking/participantDomain';
 import { DistrictSelect } from './ChampionsPanel';
 import styles from './CleanCooking.module.css';
 
@@ -57,6 +57,21 @@ const recordedOn = (e) => e.recordedOn || e.$createdAt?.slice(0, 10) || '';
 const activityLabel = (a) => `${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
 
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+
+/** Live "people reached" for an exhibition: counted × 0.8 × days (first to last day). */
+function ExhibitionEstimate({ form }) {
+  const counted = n(form.total);
+  const span = { startDate: form.startDate, endDate: form.endDate };
+  const days = form.startDate && form.endDate && form.endDate >= form.startDate ? exhibitionDays(span) : null;
+  return (
+    <div className={`${styles.exhibitionChoice} small mb-2`}>
+      {days
+        ? <>People reached (estimate): <strong>{fmt(counted)}</strong> × {EXHIBITION_FACTOR} × <strong>{days}</strong> day{days === 1 ? '' : 's'} = <strong>{fmt(peopleReached({ ...span, total: counted, isExhibition: true }))}</strong></>
+        : <>Give the first and last day to work out the people reached (participants counted × {EXHIBITION_FACTOR} × days).</>}
+      <div className="text-muted mt-1">Breakdowns below are for the participants counted; the dashboard scales them the same way.</div>
+    </div>
+  );
+}
 
 /** One breakdown (sex / age / nationality): inputs + live "adds up" check + "not recorded". */
 function Breakdown({ title, group, parts, form, set, toggleNotRecorded, children }) {
@@ -175,7 +190,7 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
                   <Form.Check
                     type="switch"
                     id="is-exhibition"
-                    label={<><strong>Exhibition</strong> <span className="text-muted">— an expo or stand over several days; the numbers are estimates</span></>}
+                    label={<><strong>Exhibition</strong> <span className="text-muted">— an expo or stand over several days. People reached = participants counted × 0.8 × days.</span></>}
                     checked={form.isExhibition}
                     onChange={(e) => setForm((f) => ({ ...f, isExhibition: e.target.checked, engagementType: e.target.checked ? 'exhibition_demo' : f.engagementType }))}
                   />
@@ -244,10 +259,10 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
           <div className={styles.participantsSide}>
           <h3 className="h6 fw-bold mb-2">Participants</h3>
           <Form.Group className="mb-2" style={{ maxWidth: 220 }}>
-            <Form.Label>{form.isExhibition ? 'Estimated visitors' : 'Total participants'}</Form.Label>
+            <Form.Label>{form.isExhibition ? 'Participants counted' : 'Total participants'}</Form.Label>
             <Form.Control type="number" min="1" step="1" inputMode="numeric" value={form.total} onChange={set('total')} required />
           </Form.Group>
-          {form.isExhibition && <p className="small text-muted">Counted once for the whole exhibition. Give the best estimate for each breakdown, or tick “Not recorded”.</p>}
+          {form.isExhibition && <ExhibitionEstimate form={form} />}
           <Breakdown title="Sex" group="sex" parts={[['male', 'Male'], ['female', 'Female']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded} />
           <Breakdown title="Age" group="age" parts={[['age18to24', '18–24'], ['age25to35', '25–35'], ['age36plus', '36+']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded}>
             {form.ageSplitEstimated && <div className="small text-muted mt-1">18–24 / 25–35 split is an estimate (the form recorded “below 35”).</div>}
@@ -460,7 +475,7 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
                       </div>
                     </td>
                     <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
-                    <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">estimate</div>}</td>
+                    <td className={styles.num}>{fmt(peopleReached(e))}{e.isExhibition && <div className="small text-muted">est. from {fmt(e.total)} counted</div>}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('sex') ? '—' : fmt(e.female)}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('nationality') ? '—' : fmt(e.refugee)}</td>
                     <td className="text-end text-nowrap">
