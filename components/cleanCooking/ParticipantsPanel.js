@@ -23,7 +23,7 @@ import { useProjectMilestones } from '@/hooks/useProjects';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { EXHIBITION_FACTOR, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, EXHIBITION_MAX_DAYS, EXHIBITION_MIN_DAYS, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached } from '@/lib/cleanCooking/participantDomain';
 import { DistrictSelect } from './ChampionsPanel';
 import styles from './CleanCooking.module.css';
 
@@ -58,6 +58,15 @@ const recordedOn = (e) => e.recordedOn || e.$createdAt?.slice(0, 10) || '';
 const activityLabel = (a) => `${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
 
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+
+const EXHIBITION_DAY_CHOICES = Array.from({ length: EXHIBITION_MAX_DAYS - EXHIBITION_MIN_DAYS + 1 }, (_, i) => EXHIBITION_MIN_DAYS + i);
+
+/** Days between the event dates, when that is one of the choices; otherwise blank. */
+function daysFromDates(f) {
+  if (!f.startDate || !f.endDate || f.endDate < f.startDate) return '';
+  const days = exhibitionDays({ startDate: f.startDate, endDate: f.endDate });
+  return EXHIBITION_DAY_CHOICES.includes(days) ? String(days) : '';
+}
 
 /** Live "people reached" for an exhibition: counted × 0.8 × days. */
 function ExhibitionEstimate({ form }) {
@@ -196,8 +205,7 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
                       isExhibition: on,
                       engagementType: on ? 'exhibition_demo' : f.engagementType,
                       // Start from the event dates when they are already filled in.
-                      exhibitionDays: on && f.exhibitionDays === '' && f.startDate && f.endDate && f.endDate >= f.startDate
-                        ? String(exhibitionDays({ startDate: f.startDate, endDate: f.endDate })) : f.exhibitionDays,
+                      exhibitionDays: on && f.exhibitionDays === '' ? daysFromDates(f) : f.exhibitionDays,
                     }));
                   }}
                 />
@@ -206,7 +214,10 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
             {form.source === 'nrep' && form.isExhibition && (
               <Form.Group className="col-sm-6 mb-2">
                 <Form.Label>Days of the exhibition</Form.Label>
-                <Form.Control type="number" min="1" max="366" step="1" inputMode="numeric" value={form.exhibitionDays} onChange={set('exhibitionDays')} required />
+                <Form.Select value={form.exhibitionDays} onChange={set('exhibitionDays')} required>
+                  <option value="">Choose…</option>
+                  {EXHIBITION_DAY_CHOICES.map((d) => <option key={d} value={String(d)}>{d} days</option>)}
+                </Form.Select>
               </Form.Group>
             )}
             {form.source === 'third_party' && (

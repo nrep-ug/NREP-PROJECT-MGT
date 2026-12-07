@@ -119,6 +119,9 @@ test('exhibitions: NREP only, need first and last day, counted inside the NREP t
   assert.throws(() => validateParticipantEvent({ ...expo, source: 'third_party', eventName: 'Expo' }), /NREP activities only/);
   assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: '' }), /number of days/);
   assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 0 }), /number of days/);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 1 }), /from 2 to 9/);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 10 }), /from 2 to 9/);
+  assert.equal(validateParticipantEvent({ ...expo, exhibitionDays: 9 }).record.exhibitionDays, 9);
   assert.equal(validateParticipantEvent(expo).record.exhibitionDays, 3);
   // Imports may lack the days.
   assert.equal(validateParticipantEvent({ ...expo, exhibitionDays: null }, { strict: false }).record.isExhibition, true);
