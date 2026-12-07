@@ -163,7 +163,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
   const ex = s.exhibitions;
   const reachedHint = source === 'exhibitions'
     ? `${fmt(ex.events)} exhibitions · ${fmt(ex.counted)} counted`
-    : `${fmt(s.events)} ${shown.noun}${ex.events ? ` · ${fmt(ex.events)} are exhibitions` : ''}`;
+    : `${fmt(s.events)} ${shown.noun}${ex.events ? ` · ${fmt(ex.events)} exhibition${ex.events === 1 ? '' : 's'}` : ''}`;
   const description = source === 'nrep'
     ? `From the participant log: the numbers actually recorded. Exhibition estimates are under “Exhibitions (estimates)”; partner events (${fmt(tp.total)} people at ${fmt(tp.events)} events) are counted separately.`
     : source === 'exhibitions'
