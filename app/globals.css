@@ -559,3 +559,21 @@ code {
   border-radius: var(--radius-lg, 14px);
   box-shadow: var(--nrep-card-shadow);
 }
+
+/* ---- Collapsible sections and "print what you see" (components/ui/Collapsible.js) ---- */
+section[data-collapsed] { height: auto; align-self: start; }
+
+@media print {
+  .no-print { display: none !important; }
+  /* Collapsed sections and panels are left out of the printout. */
+  [data-collapsed] { display: none !important; }
+  /* While a page with print controls is printing, only its content prints. */
+  body.print-scope * { visibility: hidden; }
+  body.print-scope .print-root, body.print-scope .print-root * { visibility: visible; }
+  body.print-scope .print-root { position: absolute; left: 0; top: 0; width: 100%; }
+  body.print-scope .print-root section, body.print-scope .print-root .print-block { break-inside: avoid; }
+  body.print-scope .print-root .btn { display: none !important; }
+  /* Charts were drawn for the screen width: let them shrink to the page. */
+  .recharts-wrapper, .recharts-surface { max-width: 100% !important; height: auto !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

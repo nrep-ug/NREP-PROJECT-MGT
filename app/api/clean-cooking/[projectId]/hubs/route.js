@@ -7,6 +7,7 @@ import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, ccHandler, listAll, readBody } from '@/lib/cleanCooking/service';
 import { summarizeHubs } from '@/lib/cleanCooking/hubDomain';
 import { assertUniqueHubName, hubFields } from '@/lib/cleanCooking/hubs';
+import { assertCanEditContext } from '@/lib/cleanCooking/participants';
 
 export const GET = ccHandler('read', async ({ params }) => {
   let hubs;
@@ -21,8 +22,9 @@ export const GET = ccHandler('read', async ({ params }) => {
   return { hubs, summary: summarizeHubs(hubs) };
 });
 
-export const POST = ccHandler('write', async ({ request, context, params }) => {
+export const POST = ccHandler('write', async ({ request, context, params, access }) => {
   const fields = hubFields(await readBody(request));
+  await assertCanEditContext({ access, context, projectId: params.projectId }, fields.context);
   await assertUniqueHubName(params.projectId, fields.name);
   const hub = await adminDatabases.createDocument(DB_ID, CC.HUBS, ID.unique(), {
     projectId: params.projectId,

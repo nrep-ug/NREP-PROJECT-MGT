@@ -11,6 +11,7 @@ import AppLayout from '@/components/AppLayout';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/date';
+import ActivityPeopleReached from '@/components/cleanCooking/ActivityPeopleReached';
 
 export default function MilestoneDetailPage() {
   const params = useParams();
@@ -331,6 +332,8 @@ export default function MilestoneDetailPage() {
           )}
         </div>
       </div>
+
+      <ActivityPeopleReached projectId={project.$id} activityId={milestone.$id} />
 
       {/* Progress Section */}
       {tasks.length > 0 && (

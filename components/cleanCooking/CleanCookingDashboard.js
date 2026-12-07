@@ -1,15 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import dynamic from 'next/dynamic';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/useCleanCooking';
 import { epcSalesSeries, marketLabel } from '@/lib/cleanCooking/marketDomain';
-import { ACCESS_RADIUS_KM, MAP_SITES, overlappingSites, sitesBySettlement } from '@/lib/cleanCooking/mapSites';
-import { TRAINING_BY_LOCATION, TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
+import { TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
+import { HubsMapCard, TrainingMapCard } from './CleanCookingMapCards';
+import PeopleReached from './PeopleReached';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
+import { CollapseControls, CollapseProvider } from '@/components/ui/Collapsible';
 import EmptyState from '@/components/ui/EmptyState';
 import { FIELD_OPTIONS } from '@/lib/cleanCooking/fieldOptions';
 import styles from './CleanCooking.module.css';
@@ -23,19 +23,6 @@ const TRAINED_BLUE = '#1F6FB2';
 const TRAINED_GREEN = '#16A34A';
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 
-// Leaflet touches `window`, so the maps load in the browser only.
-const SitesMap = dynamic(() => import('./SitesMap'), {
-  ssr: false,
-  loading: () => <div className={styles.mapBox} style={{ display: 'grid', placeItems: 'center' }}><Spinner animation="border" size="sm" /></div>,
-});
-
-const TrainingMap = dynamic(() => import('./TrainingMap'), {
-  ssr: false,
-  loading: () => <div className={styles.mapBox} style={{ display: 'grid', placeItems: 'center' }}><Spinner animation="border" size="sm" /></div>,
-});
-
-const SETTLEMENTS = sitesBySettlement(MAP_SITES);
-const OVERLAPS = overlappingSites(MAP_SITES, ACCESS_RADIUS_KM);
 const TRAINING = summarizeTraining();
 const TRAINING_ROWS = trainingChartRows();
 
@@ -127,7 +114,6 @@ function ColumnBars({ data, labelKey }) {
 export default function CleanCookingDashboard({ projectId, onNavigate }) {
   const { data, isLoading, error } = useCleanCookingSummary(projectId);
   const market = useCleanCookingMarketFigures(projectId);
-  const [settlement, setSettlement] = useState(SETTLEMENTS[0]?.settlement);
 
   if (isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (error) return <Alert variant="warning">{error.message}</Alert>;
@@ -146,7 +132,9 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
   const span = epcSales.firstDate ? `${new Date(epcSales.firstDate).toLocaleDateString('en-UG', { month: 'short', year: 'numeric' })} – ${new Date(epcSales.lastDate).toLocaleDateString('en-UG', { month: 'short', year: 'numeric' })}` : '';
 
   return (
-    <div>
+    <CollapseProvider storageKey={`cc-dashboard-${projectId}`}>
+    <div id="cc-dashboard">
+      <div className="mb-3"><CollapseControls rootId="cc-dashboard" /></div>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3">
           <MetricCard tone="teal" label="EPCs sold" value={market.isLoading ? '…' : fmt(epcSales.total)} hint={epcSales.total ? `Phase 1 · ${span} · ${fmt(epcSales.events)} events` : 'No sales recorded yet'} icon="bi-fire" />
@@ -168,59 +156,15 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
         </div>
       </div>
 
+      {/* Maps: champions training first, then the hubs map (view chosen from a dropdown). */}
       <div className={`${styles.chartGrid} mb-3`}>
-        <SectionCard
-          title="Where the sites are"
-          description={`${MAP_SITES.length} sites in ${SETTLEMENTS.map((g) => g.settlement).join(' and ')}. Click a point for its details.`}
-        >
-          <SitesMap sites={MAP_SITES} mode="points" />
-          <div className="mt-2">
-            <div className="small fw-bold text-muted text-uppercase mb-1">Community engagements held</div>
-            <ul className="list-unstyled small mb-0">
-              {MAP_SITES.map((s) => (
-                <li key={s.id} className="d-flex flex-wrap align-items-center gap-1 mb-1">
-                  <span className="fw-semibold me-1">{s.name.split(' (')[0]}:</span>
-                  {s.engagements.length
-                    ? s.engagements.map((e) => <span key={e} className={styles.pill}>{e}</span>)
-                    : <span className="text-muted">not reported yet</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </SectionCard>
-        <SectionCard
-          title={`Who can reach each site (${ACCESS_RADIUS_KM} km)`}
-          description={`Each circle is a ${ACCESS_RADIUS_KM} km radius: the host and refugee communities within reach of the site and its services.`}
-        >
-          <div className="d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Choose settlement">
-            {SETTLEMENTS.map((g) => (
-              <button
-                key={g.settlement}
-                type="button"
-                className={`${styles.pill} ${settlement === g.settlement ? '' : styles.pillMuted} border-0`}
-                aria-pressed={settlement === g.settlement}
-                onClick={() => setSettlement(g.settlement)}
-              >
-                {g.settlement} ({g.sites.length})
-              </button>
-            ))}
-          </div>
-          <SitesMap
-            sites={MAP_SITES}
-            mode="radius"
-            radiusKm={ACCESS_RADIUS_KM}
-            focus={SETTLEMENTS.find((g) => g.settlement === settlement)?.sites.map((s) => s.id)}
-          />
-          {OVERLAPS.length > 0 && (
-            <p className="small text-muted mt-2 mb-0">
-              Overlapping areas (households in between can reach either site): {OVERLAPS.map((o) => `${MAP_SITES.find((x) => x.id === o.a).name.split(' (')[0]}–${MAP_SITES.find((x) => x.id === o.b).name.split(' (')[0]} ${o.km} km apart`).join(' · ')}.
-            </p>
-          )}
-        </SectionCard>
+        <TrainingMapCard registeredByDistrict={Object.fromEntries(champions.byDistrict.map((d) => [d.district.toLowerCase(), d.champions]))} />
+        <HubsMapCard />
       </div>
 
       <SectionCard
         title="Clean cooking champions trained"
+        collapseId="training"
         description={`Blue: champions trained directly by NREP (ToTs). Green: people those champions went on to train, not trained by NREP. Source: ${TRAINING_SOURCE}; reported, not yet verified.`}
         action={<Button size="sm" className={styles.secondaryButton} onClick={() => onNavigate('champions')}>Manage champions</Button>}
         className="mb-3"
@@ -239,29 +183,18 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
             <MetricCard label="Community trainings held" value={fmt(TRAINING.trainings)} hint="So far, November 2026" icon="bi-calendar-check" />
           </div>
         </div>
-        <div className={styles.chartGrid}>
-          <div>
-            <div className="small fw-bold text-muted text-uppercase mb-2">By location</div>
-            <TrainingChart />
-          </div>
-          <div>
-            <div className="small fw-bold text-muted text-uppercase mb-2">Where they were trained</div>
-            <TrainingMap
-              rows={TRAINING_BY_LOCATION}
-              registeredByDistrict={Object.fromEntries(champions.byDistrict.map((d) => [d.district.toLowerCase(), d.champions]))}
-            />
-            <p className="small text-muted mt-2 mb-0">
-              Each circle is a training town: the bigger it is, the more people trained there. Blue is trained by NREP, green by champions. Hover or tap a circle for its training activities.
-            </p>
-          </div>
-        </div>
+        <div className="small fw-bold text-muted text-uppercase mb-2">By location</div>
+        <TrainingChart />
       </SectionCard>
+
+      <PeopleReached projectId={projectId} onNavigate={onNavigate} />
 
       {epcSales.total > 0 && (
         <>
           {otherTechTotal > 0 && (
             <SectionCard
               title={`Other clean cooking technologies sold: ${fmt(otherTechTotal)}`}
+              collapseId="other-tech"
               description="Recorded at the same events as the EPC sales (Phase 1). Counted separately from EPCs."
               className="mb-3"
             >
@@ -270,6 +203,7 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
           )}
           <SectionCard
             title="EPCs sold by district"
+            collapseId="epc-district"
             description="Where the sales were recorded."
             action={<Button size="sm" className={styles.secondaryButton} onClick={() => onNavigate('figures')}>All sales figures</Button>}
             className="mb-3"
@@ -282,6 +216,7 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
       {data.field && (
         <SectionCard
           title="Champion field work"
+          collapseId="field-work"
           description="From the champions portal. Only verified sales count as programme results."
           action={<Button size="sm" className={styles.secondaryButton} onClick={() => onNavigate('field')}>Open field reports</Button>}
           className="mb-3"
@@ -342,18 +277,18 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
       ) : (
         <>
           <div className={`${styles.chartGrid} mb-3`}>
-            <SectionCard title="Brand & size detail: by company" description={`Itemised reports from ${fmt(sales.companiesReporting)} companies (${fmt(sales.totalQuantity)} EPCs). A breakdown, not the EPCs-sold total.`}>
+            <SectionCard collapseId="by-company" title="Brand & size detail: by company" description={`Itemised reports from ${fmt(sales.companiesReporting)} companies (${fmt(sales.totalQuantity)} EPCs). A breakdown, not the EPCs-sold total.`}>
               <HorizontalBars data={sales.byCompany} labelKey="company" height={sales.byCompany.length > 10 ? 'tall' : 'normal'} />
             </SectionCard>
-            <SectionCard title="Brand & size detail: by brand" description="From the same itemised reports. Spelling variants of a brand are merged on entry.">
+            <SectionCard collapseId="by-brand" title="Brand & size detail: by brand" description="From the same itemised reports. Spelling variants of a brand are merged on entry.">
               <HorizontalBars data={sales.byBrand} labelKey="brand" height={sales.byBrand.length > 10 ? 'tall' : 'normal'} />
             </SectionCard>
           </div>
           <div className={`${styles.chartGrid} mb-3`}>
-            <SectionCard title="By cooker size" description="Litres capacity.">
+            <SectionCard collapseId="by-size" title="By cooker size" description="Litres capacity.">
               <ColumnBars data={sales.bySize} labelKey="size" />
             </SectionCard>
-            <SectionCard title="By reporting period" description="Periods are as reported by companies and may differ in length.">
+            <SectionCard collapseId="by-period" title="By reporting period" description="Periods are as reported by companies and may differ in length.">
               <ColumnBars data={sales.byPeriod} labelKey="period" />
             </SectionCard>
           </div>
@@ -362,6 +297,7 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
 
       <SectionCard
         title="Champions by district"
+        collapseId="champions-district"
         description="Active champions, and how many can be reached by phone or email."
         action={<Button size="sm" className={styles.secondaryButton} onClick={() => onNavigate('champions')}>Manage champions</Button>}
         flush
@@ -391,5 +327,6 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
         )}
       </SectionCard>
     </div>
+    </CollapseProvider>
   );
 }
