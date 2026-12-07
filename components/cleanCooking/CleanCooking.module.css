@@ -296,3 +296,7 @@
    column so .modal-body scrolls and the footer (Save) stays in view. */
 .modalForm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 
+
+/* Event form: field headings in bold so people see where to fill in data.
+   Small labels inside the breakdown boxes (Male, 18–24, …) stay regular. */
+.modalForm :global(.form-label:not(.small)) { font-weight: 600; color: #17262D; }

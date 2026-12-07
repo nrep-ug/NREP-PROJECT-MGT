@@ -71,7 +71,8 @@ function daysFromDates(f) {
 /** Live "people reached" for an exhibition: counted × 0.8 × days. */
 function ExhibitionEstimate({ form }) {
   const days = n(form.exhibitionDays);
-  if (!n(form.total) || !days) return null;
+  // Only a valid choice (2–9 days) gives a sum; anything else waits for one.
+  if (!n(form.total) || !EXHIBITION_DAY_CHOICES.includes(days)) return null;
   return (
     <Form.Text>
       People reached: {fmt(form.total)} × {EXHIBITION_FACTOR} × {fmt(days)} day{days === 1 ? '' : 's'} = <strong>{fmt(peopleReached({ total: n(form.total), isExhibition: true, exhibitionDays: days }))}</strong>
