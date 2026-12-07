@@ -15,6 +15,8 @@ export const cleanCookingKeys = {
   districts: (projectId) => ['clean-cooking', projectId, 'districts'],
   hubs: (projectId) => ['clean-cooking', projectId, 'hubs'],
   marketFigures: (projectId) => ['clean-cooking', projectId, 'market-figures'],
+  participants: (projectId) => ['clean-cooking', projectId, 'participants'],
+  dataOwners: (projectId) => ['clean-cooking', projectId, 'data-owners'],
 };
 
 async function request(url, options = {}) {
@@ -51,8 +53,8 @@ export function useCleanCookingStatus(projectId) {
   });
 }
 
-function useList(key, url, select) {
-  return useQuery({ queryKey: key, queryFn: () => request(url), select, staleTime: 30_000 });
+function useList(key, url, select, enabled = true) {
+  return useQuery({ queryKey: key, queryFn: () => request(url), select, staleTime: 30_000, enabled });
 }
 
 export const useCleanCookingSummary = (projectId) =>
@@ -71,6 +73,12 @@ export const useCleanCookingHubs = (projectId) =>
 /** Market & sales figures: { figures, summary, notes, notDeployed }. */
 export const useCleanCookingMarketFigures = (projectId) =>
   useList(cleanCookingKeys.marketFigures(projectId), `${base(projectId)}/market-figures`);
+/** Participant log: { events, summary: { nrep, thirdParty }, canEdit, notDeployed }. */
+export const useCleanCookingParticipants = (projectId, { enabled = true } = {}) =>
+  useList(cleanCookingKeys.participants(projectId), `${base(projectId)}/participants`, undefined, Boolean(projectId) && enabled);
+/** Data owners: { owners: { humanitarian, development }, members, canManage }. */
+export const useCleanCookingDataOwners = (projectId) =>
+  useList(cleanCookingKeys.dataOwners(projectId), `${base(projectId)}/data-owners`);
 export const useCleanCookingDistricts = (projectId) =>
   useList(cleanCookingKeys.districts(projectId), `${base(projectId)}/districts`, (d) => d.districts);
 

@@ -1,0 +1,102 @@
+'use client';
+
+/**
+ * Collapsible sections that print the way they look: a collapsed section is
+ * left out of the printout (see the print rules in app/globals.css).
+ *
+ * <CollapseProvider storageKey="cc-dashboard"> remembers, per browser, which
+ * sections are collapsed. Inside it, useCollapse(id) gives one section's
+ * state, and <CollapseControls /> offers collapse all / expand all / print.
+ * Outside a provider, useCollapse returns null and nothing is collapsible.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from 'react-bootstrap';
+
+const CollapseContext = createContext(null);
+
+function readStored(key) {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) || '{}');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+export function CollapseProvider({ storageKey, children }) {
+  const [collapsed, setCollapsed] = useState({});
+  const ids = useRef(new Set());
+  const key = `nrep.collapsed.${storageKey}`;
+
+  useEffect(() => { setCollapsed(readStored(key)); }, [key]);
+  const save = useCallback((next) => {
+    setCollapsed(next);
+    try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage unavailable: still works for this visit */ }
+  }, [key]);
+
+  const value = useMemo(() => ({
+    isCollapsed: (id) => Boolean(collapsed[id]),
+    toggle: (id) => save({ ...collapsed, [id]: !collapsed[id] }),
+    setAll: (to) => save(Object.fromEntries([...ids.current].map((id) => [id, to]))),
+    register: (id) => { ids.current.add(id); return () => ids.current.delete(id); },
+  }), [collapsed, save]);
+
+  return <CollapseContext.Provider value={value}>{children}</CollapseContext.Provider>;
+}
+
+/** { collapsed, toggle } for one section, or null outside a CollapseProvider. */
+export function useCollapse(id) {
+  const ctx = useContext(CollapseContext);
+  const register = ctx?.register;
+  useEffect(() => (register && id ? register(id) : undefined), [register, id]);
+  if (!ctx || !id) return null;
+  return { collapsed: ctx.isCollapsed(id), toggle: () => ctx.toggle(id) };
+}
+
+/** The chevron button in a section header. */
+export function CollapseToggle({ state, label }) {
+  if (!state) return null;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-light no-print"
+      onClick={state.toggle}
+      aria-expanded={!state.collapsed}
+      aria-label={`${state.collapsed ? 'Expand' : 'Collapse'} ${label || 'section'}`}
+      title={state.collapsed ? 'Expand (included when printing)' : 'Collapse (left out when printing)'}
+    >
+      <i className={`bi ${state.collapsed ? 'bi-chevron-down' : 'bi-chevron-up'}`} />
+    </button>
+  );
+}
+
+/**
+ * Collapse all / expand all / print. Printing marks `rootId` as the only
+ * thing on the page to print (app chrome is hidden), whether started here
+ * or with Ctrl+P while the page is open.
+ */
+export function CollapseControls({ rootId }) {
+  const ctx = useContext(CollapseContext);
+  useEffect(() => {
+    const on = () => {
+      document.body.classList.add('print-scope');
+      document.getElementById(rootId)?.classList.add('print-root');
+    };
+    const off = () => {
+      document.body.classList.remove('print-scope');
+      document.getElementById(rootId)?.classList.remove('print-root');
+    };
+    window.addEventListener('beforeprint', on);
+    window.addEventListener('afterprint', off);
+    return () => { window.removeEventListener('beforeprint', on); window.removeEventListener('afterprint', off); off(); };
+  }, [rootId]);
+  if (!ctx) return null;
+  return (
+    <div className="d-flex flex-wrap gap-2 justify-content-end no-print">
+      <span className="small text-muted align-self-center me-1">Collapsed sections are left out of the printout.</span>
+      <Button size="sm" variant="light" onClick={() => ctx.setAll(true)}><i className="bi bi-arrows-collapse me-1" />Collapse all</Button>
+      <Button size="sm" variant="light" onClick={() => ctx.setAll(false)}><i className="bi bi-arrows-expand me-1" />Expand all</Button>
+      <Button size="sm" variant="light" onClick={() => window.print()}><i className="bi bi-printer me-1" />Print</Button>
+    </div>
+  );
+}

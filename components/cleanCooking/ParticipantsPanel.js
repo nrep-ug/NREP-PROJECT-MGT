@@ -1,0 +1,496 @@
+'use client';
+
+/**
+ * Clean Cooking → Participants: the participant log (one row per event).
+ * Every breakdown must add up to the total before it can be saved, unless it
+ * is ticked "not recorded". Imported rows that didn't add up are flagged
+ * "Needs review" until someone fixes and saves them.
+ *
+ * New events must name the project activity (Activity Schedules) they
+ * delivered; imported history may be unlinked. Opening this panel with
+ * `initialActivity` (from an activity page) starts a new event for it.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Alert, Badge, Button, Form, Modal, Spinner } from 'react-bootstrap';
+import {
+  useCleanCookingDataOwners,
+  useCleanCookingDistricts,
+  useCleanCookingMutation,
+  useCleanCookingParticipants,
+} from '@/hooks/useCleanCooking';
+import { useProjectMilestones } from '@/hooks/useProjects';
+import MetricCard from '@/components/ui/MetricCard';
+import SectionCard from '@/components/ui/SectionCard';
+import EmptyState from '@/components/ui/EmptyState';
+import { PARTICIPANT_OPTIONS, participantLabel } from '@/lib/cleanCooking/participantDomain';
+import { DistrictSelect } from './ChampionsPanel';
+import styles from './CleanCooking.module.css';
+
+const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
+const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '—');
+const CONTEXT_SHORT = { humanitarian: 'Humanitarian', development: 'Development' };
+
+const NUMBER_KEYS = ['total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
+const EMPTY = {
+  source: 'nrep', engagementType: 'awareness_outreach', engagementOther: '', eventName: '', description: '',
+  activityDate: '', startDate: '', endDate: '', activityId: '', district: '', venue: '', context: 'development', responsiblePerson: '',
+  ageSplitEstimated: false, isExhibition: false, notRecorded: [],
+  ...Object.fromEntries(NUMBER_KEYS.map((k) => [k, ''])),
+};
+
+function toForm(event, preset) {
+  if (!event) return { ...EMPTY, ...preset };
+  const form = { ...EMPTY };
+  for (const key of Object.keys(EMPTY)) if (event[key] !== null && event[key] !== undefined) form[key] = event[key];
+  for (const key of NUMBER_KEYS) form[key] = event[key] === null || event[key] === undefined ? '' : String(event[key]);
+  form.notRecorded = event.notRecorded || [];
+  return form;
+}
+
+const shortDate = (d) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+/** The day the activity was held, e.g. "12 Mar 2025". */
+export const eventDates = (e) => shortDate(e.activityDate);
+/** The event span when it ran over several days, e.g. "11 Mar 2025 – 14 Mar 2025". */
+export const eventSpan = (e) => (e.startDate && e.endDate ? `${shortDate(e.startDate)} – ${shortDate(e.endDate)}` : '');
+const recordedOn = (e) => e.recordedOn || e.$createdAt?.slice(0, 10) || '';
+const activityLabel = (a) => `${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
+
+const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+
+/** One breakdown (sex / age / nationality): inputs + live "adds up" check + "not recorded". */
+function Breakdown({ title, group, parts, form, set, toggleNotRecorded, children }) {
+  const off = form.notRecorded.includes(group);
+  const sum = parts.reduce((s, [key]) => s + n(form[key]), 0);
+  const total = n(form.total);
+  const ok = total > 0 && sum === total;
+  return (
+    <fieldset className={styles.breakdown}>
+      <div className="d-flex justify-content-between align-items-center mb-1">
+        <legend className="h6 fw-bold mb-0 w-auto">{title}</legend>
+        <span className="small">
+          {off ? <span className="text-muted">Not recorded</span>
+            : ok ? <span className="text-success"><i className="bi bi-check-circle me-1" />Adds up</span>
+              : <span className="text-danger"><i className="bi bi-exclamation-circle me-1" />{fmt(sum)} of {fmt(total)}</span>}
+        </span>
+      </div>
+      <div className="row g-2">
+        {parts.map(([key, label]) => (
+          <Form.Group key={key} className="col">
+            <Form.Label className="small mb-0">{label}</Form.Label>
+            <Form.Control type="number" min="0" step="1" inputMode="numeric" value={form[key]} onChange={set(key)} disabled={off} />
+          </Form.Group>
+        ))}
+      </div>
+      {children}
+      <Form.Check
+        className="small mt-1"
+        id={`nr-${group}`}
+        label="Not recorded at this event"
+        checked={off}
+        onChange={() => toggleNotRecorded(group)}
+      />
+    </fieldset>
+  );
+}
+
+function EventModal({ show, onHide, projectId, event, preset, districts, activities, canEdit, showToast }) {
+  const mutation = useCleanCookingMutation(projectId);
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState('');
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const toggleNotRecorded = (group) => setForm((f) => ({
+    ...f, notRecorded: f.notRecorded.includes(group) ? f.notRecorded.filter((g) => g !== group) : [...f.notRecorded, group],
+  }));
+  const blocked = !canEdit?.[form.context];
+  const today = new Date().toISOString().slice(0, 10);
+  // Imported history may stay unlinked; everything else needs an activity.
+  const activityRequired = !event || Boolean(event.activityId) || !event.importKey;
+
+  const submit = (e) => {
+    e.preventDefault();
+    setError('');
+    const body = { ...form };
+    for (const key of NUMBER_KEYS) body[key] = form[key] === '' ? null : Number(form[key]);
+    mutation.mutate(
+      event ? { path: `/participants/${event.$id}`, method: 'PATCH', body } : { path: '/participants', method: 'POST', body },
+      {
+        onSuccess: () => { showToast?.(event ? 'Event updated.' : 'Event added.', 'success'); onHide(); },
+        onError: (err) => setError(err.message),
+      }
+    );
+  };
+
+  return (
+    <Modal show={show} onHide={onHide} onEnter={() => { setError(''); setForm(toForm(event, preset)); }} centered size="xl" scrollable>
+      {/* The form sits between .modal-content and .modal-body, so it must pass on
+          the flex column and height limit, or the scrollable body can't scroll. */}
+      <Form onSubmit={submit} className={styles.modalForm}>
+        <Modal.Header closeButton><Modal.Title as="h2" className="h5">{event ? 'Edit event' : 'Add an event'}</Modal.Title></Modal.Header>
+        <Modal.Body>
+          {event?.reviewStatus === 'needs_review' && (
+            <Alert variant="warning" className="small">
+              <strong>Needs review.</strong> {event.reviewNotes} Fix the numbers (or tick “Not recorded”) and save to mark it checked.
+            </Alert>
+          )}
+          {error && <Alert variant="danger">{error}</Alert>}
+          {blocked && <Alert variant="secondary" className="small">Only the {CONTEXT_SHORT[form.context].toLowerCase()} data owners can save this record.</Alert>}
+
+          <div className="row g-4">
+          <div className="col-lg-6">
+          <h3 className="h6 fw-bold mb-2">The event</h3>
+          <div className="row g-2">
+            <Form.Group className="col-12 mb-2">
+              <Form.Label>Project activity {!activityRequired && <span className="text-muted small">(optional for imported events)</span>}</Form.Label>
+              {activities.length === 0 ? (
+                <Alert variant="secondary" className="small mb-0">
+                  This project has no activities yet. <Link href={`/projects/${projectId}/milestones/new`}>Create the activity</Link> first, then log its participants.
+                </Alert>
+              ) : (
+                <Form.Select value={form.activityId} onChange={set('activityId')} required={activityRequired}>
+                  <option value="">{activityRequired ? 'Choose the activity…' : 'Not linked'}</option>
+                  {activities.map((a) => <option key={a.$id} value={a.$id}>{activityLabel(a)}</option>)}
+                </Form.Select>
+              )}
+            </Form.Group>
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>Who ran it?</Form.Label>
+              <div>
+                {PARTICIPANT_OPTIONS.source.map((o) => (
+                  <Form.Check inline type="radio" key={o.value} id={`src-${o.value}`} name="source" label={o.label} checked={form.source === o.value} onChange={() => setForm((f) => ({ ...f, source: o.value, isExhibition: o.value === 'nrep' && f.isExhibition }))} />
+                ))}
+              </div>
+            </Form.Group>
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>Setting</Form.Label>
+              <div>
+                {PARTICIPANT_OPTIONS.context.map((o) => (
+                  <Form.Check inline type="radio" key={o.value} id={`ctx-${o.value}`} name="context" label={o.short} checked={form.context === o.value} onChange={() => setForm((f) => ({ ...f, context: o.value }))} />
+                ))}
+              </div>
+            </Form.Group>
+            {form.source === 'nrep' && (
+              <Form.Group className="col-12 mb-2">
+                <div className={styles.exhibitionChoice}>
+                  <Form.Check
+                    type="switch"
+                    id="is-exhibition"
+                    label={<><strong>Exhibition</strong> <span className="text-muted">— an expo or stand over several days; the numbers are estimates</span></>}
+                    checked={form.isExhibition}
+                    onChange={(e) => setForm((f) => ({ ...f, isExhibition: e.target.checked, engagementType: e.target.checked ? 'exhibition_demo' : f.engagementType }))}
+                  />
+                </div>
+              </Form.Group>
+            )}
+            {form.source === 'third_party' && (
+              <Form.Group className="col-12 mb-2">
+                <Form.Label>Partner event name</Form.Label>
+                <Form.Control value={form.eventName} onChange={set('eventName')} maxLength={200} required placeholder="e.g. World Refugee Day, Kiryandongo" />
+              </Form.Group>
+            )}
+            {!form.isExhibition && (
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>Type of engagement</Form.Label>
+              <Form.Select value={form.engagementType} onChange={set('engagementType')}>
+                {PARTICIPANT_OPTIONS.engagementType.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Form.Select>
+            </Form.Group>
+            )}
+            {!form.isExhibition && form.engagementType === 'other' && (
+              <Form.Group className="col-sm-6 mb-2">
+                <Form.Label>Which type?</Form.Label>
+                <Form.Control value={form.engagementOther} onChange={set('engagementOther')} maxLength={120} required />
+              </Form.Group>
+            )}
+            <Form.Group className="col-sm-4 mb-2">
+              <Form.Label>Activity date</Form.Label>
+              <Form.Control type="date" value={form.activityDate} onChange={set('activityDate')} required max={today} />
+              <Form.Text>The day it was held</Form.Text>
+            </Form.Group>
+            <Form.Group className="col-6 col-sm-4 mb-2">
+              <Form.Label>{form.isExhibition ? 'First day' : 'Event start'}</Form.Label>
+              <Form.Control type="date" value={form.startDate} onChange={set('startDate')} max={form.activityDate || today} required={form.isExhibition} />
+              <Form.Text>{form.isExhibition ? 'Of the exhibition' : 'If it ran several days'}</Form.Text>
+            </Form.Group>
+            <Form.Group className="col-6 col-sm-4 mb-2">
+              <Form.Label>{form.isExhibition ? 'Last day' : 'Event end'}</Form.Label>
+              <Form.Control type="date" value={form.endDate} onChange={set('endDate')} min={form.activityDate || undefined} required={form.isExhibition} />
+            </Form.Group>
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>District</Form.Label>
+              <DistrictSelect projectId={projectId} value={form.district} onChange={(name) => setForm((f) => ({ ...f, district: name }))} districts={districts} placeholder="Choose district…" />
+            </Form.Group>
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>Venue / settlement <span className="text-muted small">(optional)</span></Form.Label>
+              <Form.Control value={form.venue} onChange={set('venue')} maxLength={160} placeholder="e.g. Nakivale, Bombo Barracks" />
+            </Form.Group>
+            <Form.Group className="col-sm-6 mb-2">
+              <Form.Label>Responsible person</Form.Label>
+              <Form.Control value={form.responsiblePerson} onChange={set('responsiblePerson')} maxLength={120} />
+            </Form.Group>
+            <Form.Group className="col-12 mb-3">
+              <Form.Label>What happened / NREP’s role <span className="text-muted small">(optional)</span></Form.Label>
+              <Form.Control as="textarea" rows={2} value={form.description} onChange={set('description')} maxLength={1000} />
+            </Form.Group>
+            {event && (
+              <div className="col-12 small text-muted">
+                Recorded on {shortDate(recordedOn(event))}{event.importKey ? ' (KoBo submission)' : ''}
+              </div>
+            )}
+          </div>
+          </div>
+
+          <div className="col-lg-6">
+          <div className={styles.participantsSide}>
+          <h3 className="h6 fw-bold mb-2">Participants</h3>
+          <Form.Group className="mb-2" style={{ maxWidth: 220 }}>
+            <Form.Label>{form.isExhibition ? 'Estimated visitors' : 'Total participants'}</Form.Label>
+            <Form.Control type="number" min="1" step="1" inputMode="numeric" value={form.total} onChange={set('total')} required />
+          </Form.Group>
+          {form.isExhibition && <p className="small text-muted">Counted once for the whole exhibition. Give the best estimate for each breakdown, or tick “Not recorded”.</p>}
+          <Breakdown title="Sex" group="sex" parts={[['male', 'Male'], ['female', 'Female']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded} />
+          <Breakdown title="Age" group="age" parts={[['age18to24', '18–24'], ['age25to35', '25–35'], ['age36plus', '36+']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded}>
+            {form.ageSplitEstimated && <div className="small text-muted mt-1">18–24 / 25–35 split is an estimate (the form recorded “below 35”).</div>}
+          </Breakdown>
+          <Breakdown title="Nationality" group="nationality" parts={[['ugandan', 'Ugandans'], ['refugee', 'Refugees'], ['foreigner', 'Foreigners']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded}>
+            {n(form.refugee) > 0 && !form.notRecorded.includes('nationality') && (
+              <div className="row g-2 mt-1">
+                <Form.Group className="col-6 col-sm-4">
+                  <Form.Label className="small mb-0">Refugee men <span className="text-muted">(optional)</span></Form.Label>
+                  <Form.Control type="number" min="0" step="1" value={form.maleRefugee} onChange={set('maleRefugee')} />
+                </Form.Group>
+                <Form.Group className="col-6 col-sm-4">
+                  <Form.Label className="small mb-0">Refugee women <span className="text-muted">(optional)</span></Form.Label>
+                  <Form.Control type="number" min="0" step="1" value={form.femaleRefugee} onChange={set('femaleRefugee')} />
+                </Form.Group>
+              </div>
+            )}
+          </Breakdown>
+          <fieldset className={styles.breakdown}>
+            <legend className="h6 fw-bold mb-1 w-auto">Disability</legend>
+            <Form.Group style={{ maxWidth: 220 }}>
+              <Form.Label className="small mb-0">People with a disability</Form.Label>
+              <Form.Control type="number" min="0" step="1" value={form.disabilityYes} onChange={set('disabilityYes')} disabled={form.notRecorded.includes('disability')} />
+            </Form.Group>
+            <Form.Check className="small mt-1" id="nr-disability" label="Not recorded at this event" checked={form.notRecorded.includes('disability')} onChange={() => toggleNotRecorded('disability')} />
+          </fieldset>
+          </div>
+          </div>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="light" onClick={onHide}>Cancel</Button>
+          <Button type="submit" className={styles.primaryButton} disabled={mutation.isPending || blocked}>{mutation.isPending ? 'Saving…' : 'Save event'}</Button>
+        </Modal.Footer>
+      </Form>
+    </Modal>
+  );
+}
+
+/** Managers choose who may edit humanitarian and development records. */
+function DataOwners({ projectId, showToast }) {
+  const query = useCleanCookingDataOwners(projectId);
+  const mutation = useCleanCookingMutation(projectId);
+  const [open, setOpen] = useState(false);
+  if (!query.data) return null;
+  const { owners, members, canManage } = query.data;
+  const nameOf = (id) => members.find((m) => m.userId === id)?.name || 'Former member';
+  const toggle = (context, userId) => {
+    const current = owners[context] || [];
+    const userIds = current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId];
+    mutation.mutate({ path: '/data-owners', method: 'PUT', body: { context, userIds } }, {
+      onSuccess: () => showToast?.('Data owners updated.', 'success'),
+      onError: (err) => showToast?.(err.message, 'danger'),
+    });
+  };
+
+  return (
+    <div className={`${styles.ownersBar} mb-3`}>
+      <div className="small">
+        <i className="bi bi-shield-lock me-1" />
+        <strong>Data owners:</strong>{' '}
+        {['humanitarian', 'development'].map((c, i) => (
+          <span key={c}>{i ? ' · ' : ''}{CONTEXT_SHORT[c]}: {owners[c]?.length ? owners[c].map(nameOf).join(', ') : 'any editor'}</span>
+        ))}
+        {canManage && <Button size="sm" variant="link" className="p-0 ms-2 align-baseline" onClick={() => setOpen((o) => !o)}>{open ? 'Done' : 'Change'}</Button>}
+      </div>
+      {open && (
+        <div className="row g-3 mt-1">
+          {['humanitarian', 'development'].map((c) => (
+            <div key={c} className="col-sm-6">
+              <div className="small fw-bold mb-1">{CONTEXT_SHORT[c]} records</div>
+              {members.length === 0 && <div className="small text-muted">No Team Leads or managers on this project yet.</div>}
+              {members.map((m) => (
+                <Form.Check key={m.userId} id={`own-${c}-${m.userId}`} className="small" label={m.name}
+                  checked={(owners[c] || []).includes(m.userId)} disabled={mutation.isPending} onChange={() => toggle(c, m.userId)} />
+              ))}
+            </div>
+          ))}
+          <div className="col-12 small text-muted">Nobody ticked = any Team Lead or manager can edit. Project managers can always edit.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ParticipantsPanel({ projectId, access, showToast, initialActivity = null }) {
+  const query = useCleanCookingParticipants(projectId);
+  const districtsQuery = useCleanCookingDistricts(projectId);
+  const activitiesQuery = useProjectMilestones(projectId);
+  const activities = activitiesQuery.data || [];
+  const activityName = useMemo(() => Object.fromEntries(activities.map((a) => [a.$id, a.name])), [activities]);
+  const mutation = useCleanCookingMutation(projectId);
+  const [editing, setEditing] = useState(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [source, setSource] = useState('nrep');
+  const [onlyReview, setOnlyReview] = useState(false);
+  const [search, setSearch] = useState('');
+  const [activityFilter, setActivityFilter] = useState(initialActivity || '');
+  const [preset, setPreset] = useState(null);
+
+  // Arriving from an activity page: show its events and start a new one for it.
+  useEffect(() => {
+    if (!initialActivity) return;
+    setActivityFilter(initialActivity);
+    setSource('all');
+    setPreset({ activityId: initialActivity });
+    setShowAdd(true);
+  }, [initialActivity]);
+
+  const events = query.data?.events;
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (events || []).filter((e) => (source === 'all' || e.source === source)
+      && (!activityFilter || (activityFilter === 'none' ? !e.activityId : e.activityId === activityFilter))
+      && (!onlyReview || e.reviewStatus === 'needs_review')
+      && (!q || `${e.district} ${e.venue || ''} ${e.eventName || ''} ${e.engagementOther || ''} ${e.responsiblePerson || ''}`.toLowerCase().includes(q)));
+  }, [events, source, onlyReview, search, activityFilter]);
+
+  if (query.isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
+  if (query.error) return <Alert variant="warning">{query.error.message}</Alert>;
+  const { summary, canEdit, notDeployed } = query.data;
+  if (notDeployed) {
+    return <Alert variant="info">The participant log table isn’t set up yet. An administrator needs to run <code>npm run schema:clean-cooking -- --apply</code>.</Alert>;
+  }
+  const { nrep, thirdParty } = summary;
+  const anyEdit = access.canWrite && (canEdit.humanitarian || canEdit.development);
+  const needsReview = nrep.needsReview + thirdParty.needsReview;
+
+  const remove = (event) => {
+    if (!window.confirm(`Delete the ${event.district} event of ${eventDates(event)}? This can't be undone.`)) return;
+    mutation.mutate({ path: `/participants/${event.$id}`, method: 'DELETE' }, {
+      onSuccess: () => showToast?.('Event deleted.', 'success'),
+      onError: (err) => showToast?.(err.message, 'danger'),
+    });
+  };
+
+  return (
+    <div>
+      <div className="row g-3 mb-3">
+        <div className="col-sm-6 col-xl-3">
+          <MetricCard tone="teal" label="People reached (NREP)" value={fmt(nrep.total)} hint={`${fmt(nrep.events)} events`} icon="bi-people" />
+        </div>
+        <div className="col-sm-6 col-xl-3">
+          <MetricCard tone="blue" label="Women" value={pct(nrep.sex.female, nrep.sex.female + nrep.sex.male)} hint={`${fmt(nrep.sex.female)} of ${fmt(nrep.sex.female + nrep.sex.male)} recorded`} icon="bi-gender-female" />
+        </div>
+        <div className="col-sm-6 col-xl-3">
+          <MetricCard tone="green" label="Refugees reached" value={fmt(nrep.nationality.refugee)} hint={`${fmt(nrep.context.humanitarian)} people at humanitarian events`} icon="bi-shield-plus" />
+        </div>
+        <div className="col-sm-6 col-xl-3">
+          <MetricCard label="At partner events" value={fmt(thirdParty.total)} hint={`${fmt(thirdParty.events)} events · counted separately`} icon="bi-people-fill" />
+        </div>
+      </div>
+
+      <DataOwners projectId={projectId} showToast={showToast} />
+
+      <SectionCard
+        title="Participant log"
+        description="One row per event. Numbers must add up to the total before they can be saved."
+        action={anyEdit && <Button size="sm" className={styles.primaryButton} onClick={() => { setPreset(activityFilter && activityFilter !== 'none' ? { activityId: activityFilter } : null); setShowAdd(true); }}><i className="bi bi-plus-lg me-1" />Add event</Button>}
+        flush
+      >
+        <div className={`${styles.toolbar} px-3 pt-3`}>
+          <div className={styles.toolbarGroup}>
+            <Form.Select size="sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Who ran it" style={{ maxWidth: 220 }}>
+              <option value="nrep">NREP activities ({fmt(nrep.events)})</option>
+              <option value="third_party">Partner events ({fmt(thirdParty.events)})</option>
+              <option value="all">All events</option>
+            </Form.Select>
+            <Form.Select size="sm" value={activityFilter} onChange={(e) => setActivityFilter(e.target.value)} aria-label="Activity" style={{ maxWidth: 240 }}>
+              <option value="">All activities</option>
+              {activities.map((a) => <option key={a.$id} value={a.$id}>{a.name}</option>)}
+              <option value="none">Not linked to an activity</option>
+            </Form.Select>
+            <Form.Control size="sm" placeholder="Search district, venue, person…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
+            {needsReview > 0 && (
+              <Form.Check id="only-review" className="small" label={`Needs review only (${fmt(needsReview)})`} checked={onlyReview} onChange={(e) => setOnlyReview(e.target.checked)} />
+            )}
+          </div>
+        </div>
+        {shown.length === 0 ? (
+          <EmptyState icon="bi-clipboard-data" title="No events" text={events.length ? 'Nothing matches the filters.' : 'Add the first event, or import the participant log.'} />
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={`table ${styles.table}`}>
+              <thead>
+                <tr>
+                  <th>Date</th><th>Event</th><th>Where</th>
+                  <th className={styles.num}>People</th><th className={styles.num}>Women</th><th className={styles.num}>Refugees</th><th />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((e) => (
+                  <tr key={e.$id}>
+                    <td className="text-nowrap">
+                      {eventDates(e)}
+                      {eventSpan(e) && <div className="small text-muted">Event {eventSpan(e)}</div>}
+                      <div className="small text-muted">Recorded {shortDate(recordedOn(e))}</div>
+                    </td>
+                    <td>
+                      <div className={styles.strong}>{e.eventName || (e.engagementType === 'other' ? e.engagementOther : participantLabel('engagementType', e.engagementType))}</div>
+                      <div className="small text-muted">
+                        {e.source === 'third_party' ? 'Partner event' : 'NREP'}{e.responsiblePerson ? ` · ${e.responsiblePerson}` : ''}
+                        {e.isExhibition && <span className={`${styles.pill} ms-1`}>Exhibition</span>}
+                        {e.context === 'humanitarian' && <span className={`${styles.pill} ms-1`}>Humanitarian</span>}
+                      </div>
+                      <div className="small">
+                        {e.activityId
+                          ? <Link href={`/projects/${projectId}/milestones/${e.activityId}`}><i className="bi bi-flag me-1" />{activityName[e.activityId] || 'Activity'}</Link>
+                          : <span className="text-muted">Not linked to an activity</span>}
+                      </div>
+                    </td>
+                    <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
+                    <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">estimate</div>}</td>
+                    <td className={styles.num}>{e.notRecorded?.includes('sex') ? '—' : fmt(e.female)}</td>
+                    <td className={styles.num}>{e.notRecorded?.includes('nationality') ? '—' : fmt(e.refugee)}</td>
+                    <td className="text-end text-nowrap">
+                      {e.reviewStatus === 'needs_review' && <Badge bg="warning" text="dark" className="me-2" title={e.reviewNotes || ''}>Needs review</Badge>}
+                      {access.canWrite && canEdit[e.context] && (
+                        <Button size="sm" variant="light" onClick={() => setEditing(e)} aria-label="Edit event"><i className="bi bi-pencil" /></Button>
+                      )}
+                      {access.canManage && (
+                        <Button size="sm" variant="light" className="ms-1" onClick={() => remove(e)} aria-label="Delete event"><i className="bi bi-trash" /></Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      <EventModal
+        show={showAdd || Boolean(editing)}
+        onHide={() => { setShowAdd(false); setEditing(null); setPreset(null); }}
+        projectId={projectId}
+        event={editing}
+        preset={preset}
+        activities={activities}
+        districts={districtsQuery.data || []}
+        canEdit={canEdit}
+        showToast={showToast}
+      />
+    </div>
+  );
+}

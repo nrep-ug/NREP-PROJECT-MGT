@@ -87,7 +87,33 @@
 }
 .chartBox { width: 100%; height: 320px; }
 /* z-index 0 keeps Leaflet's panes (z-index 400+) under modals and the sticky header. */
-.mapBox { position: relative; z-index: 0; width: 100%; height: 380px; border-radius: 10px; overflow: hidden; background: #E6EEF1; }
+.mapBox { position: relative; z-index: 0; width: 100%; height: 460px; border-radius: 10px; overflow: hidden; background: #E6EEF1; }
+/* Expand button (MapKit): the map fills the screen; Esc or the button exits. */
+.mapBoxExpanded { position: fixed !important; inset: 0; z-index: 2000; height: 100vh !important; border-radius: 0; }
+/* Dropdowns above a map. */
+.mapControls { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+.reachSelect { max-width: 140px; }
+/* Key under a map. */
+.mapKey { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin-top: 0.5rem; font-size: 0.8rem; color: #17262D; }
+.mapKey > span { display: inline-flex; align-items: center; }
+.keyDot { width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.2); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.keyLine { width: 16px; height: 3px; margin-right: 6px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.keyRing { width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; border: 2px solid #14B8A6; background: rgba(20,184,166,.2); }
+.keyScale { gap: 0.6rem; }
+.keyStep { display: inline-flex; align-items: center; gap: 4px; }
+.keyCircle { display: inline-block; border-radius: 50%; border: 1.5px solid #54707A; }
+.engagements { font-size: 0.82rem; }
+.engagements th { font-size: 0.72rem; text-transform: uppercase; color: #54707A; font-weight: 700; }
+.engagements td { vertical-align: middle; }
+@media (max-width: 575.98px) {
+  .mapBox { height: 380px; }
+}
+@media print {
+  .mapBox { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mapBox :global(.leaflet-control-zoom),
+  .mapBox :global(.leaflet-control-layers),
+  .mapBox :global(.leaflet-bar) { display: none; }
+}
 .chartBoxTall { width: 100%; height: 520px; }
 
 .tableWrap { overflow-x: auto; }
@@ -224,3 +250,51 @@
 .hubStats span { font-size: 0.7rem; color: var(--nrep-muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .hubActions { display: flex; justify-content: flex-end; gap: 0.25rem; margin-top: auto; }
 .checkGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.35rem 1rem; }
+
+/* Participant log form: one box per breakdown (sex, age, nationality, disability). */
+.breakdown { border: 1px solid #DBE7EC; border-radius: 10px; padding: 0.6rem 0.75rem; margin-bottom: 0.6rem; }
+.ownersBar { background: #F1F7F8; border: 1px solid #DBE7EC; border-radius: 10px; padding: 0.55rem 0.8rem; }
+/* Dashboard breakdown bar (people reached). */
+.splitBar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #E6EEF1; }
+.splitBar > span { display: block; height: 100%; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+/* Event form: participants column stays in view while the event details scroll. */
+.participantsSide { background: #F6FAFB; border: 1px solid #DBE7EC; border-radius: 12px; padding: 0.85rem; }
+@media (min-width: 992px) {
+  .participantsSide { position: sticky; top: 0; }
+}
+
+/* People reached: each chart in its own panel, header divided from the chart. */
+.panelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.chartPanel { background: #fff; border: 1px solid #DBE7EC; border-radius: 12px; min-width: 0; }
+.chartPanelWide { grid-column: 1 / -1; }
+.chartPanelHead {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;
+  padding: 0.75rem 1rem 0.6rem;
+  border-bottom: 1px solid #E6EEF1;
+}
+.chartPanel[data-collapsed] .chartPanelHead { border-bottom: 0; }
+.chartPanelTitle {
+  margin: 0; font-size: 0.82rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: #054653;
+}
+.chartPanelTitle::before {
+  content: ''; display: inline-block; width: 4px; height: 0.9em; margin-right: 0.5rem; vertical-align: -0.1em;
+  border-radius: 2px; background: #14B8A6;
+}
+.chartPanelBody { padding: 0.85rem 1rem 1rem; }
+/* Separators between the stacked breakdown bars. */
+.splitBlock { padding: 0.7rem 0; border-top: 1px dashed #DBE7EC; }
+.splitBlock:first-child { padding-top: 0; border-top: 0; }
+.splitBlock:last-child { padding-bottom: 0; }
+
+/* A <form> wrapping a scrollable modal's header/body/footer: keep the flex
+   column so .modal-body scrolls and the footer (Save) stays in view. */
+.modalForm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+
+/* Exhibition switch in the event form (NREP only). */
+.exhibitionChoice { border: 1px dashed #14B8A6; border-radius: 10px; padding: 0.5rem 0.75rem; background: #F0FDFA; }
