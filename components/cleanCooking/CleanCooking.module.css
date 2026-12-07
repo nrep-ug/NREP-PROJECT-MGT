@@ -296,5 +296,7 @@
    column so .modal-body scrolls and the footer (Save) stays in view. */
 .modalForm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 
-/* Exhibition switch in the event form (NREP only). */
-.exhibitionChoice { border: 1px dashed #14B8A6; border-radius: 10px; padding: 0.5rem 0.75rem; background: #F0FDFA; }
+
+/* Event form: field headings in bold so people see where to fill in data.
+   Small labels inside the breakdown boxes (Male, 18–24, …) stay regular. */
+.modalForm :global(.form-label:not(.small)) { font-weight: 600; color: #17262D; }

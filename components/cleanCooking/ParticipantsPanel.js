@@ -23,7 +23,7 @@ import { useProjectMilestones } from '@/hooks/useProjects';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { PARTICIPANT_OPTIONS, participantLabel } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, EXHIBITION_MAX_DAYS, EXHIBITION_MIN_DAYS, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached } from '@/lib/cleanCooking/participantDomain';
 import { DistrictSelect } from './ChampionsPanel';
 import styles from './CleanCooking.module.css';
 
@@ -31,11 +31,12 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '—');
 const CONTEXT_SHORT = { humanitarian: 'Humanitarian', development: 'Development' };
 
-const NUMBER_KEYS = ['total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
+const NUMBER_KEYS = ['exhibitionDays', 'total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
 const EMPTY = {
   source: 'nrep', engagementType: 'awareness_outreach', engagementOther: '', eventName: '', description: '',
   activityDate: '', startDate: '', endDate: '', activityId: '', district: '', venue: '', context: 'development', responsiblePerson: '',
   ageSplitEstimated: false, isExhibition: false, notRecorded: [],
+  exhibitionDays: '',
   ...Object.fromEntries(NUMBER_KEYS.map((k) => [k, ''])),
 };
 
@@ -57,6 +58,27 @@ const recordedOn = (e) => e.recordedOn || e.$createdAt?.slice(0, 10) || '';
 const activityLabel = (a) => `${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
 
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
+
+const EXHIBITION_DAY_CHOICES = Array.from({ length: EXHIBITION_MAX_DAYS - EXHIBITION_MIN_DAYS + 1 }, (_, i) => EXHIBITION_MIN_DAYS + i);
+
+/** Days between the event dates, when that is one of the choices; otherwise blank. */
+function daysFromDates(f) {
+  if (!f.startDate || !f.endDate || f.endDate < f.startDate) return '';
+  const days = exhibitionDays({ startDate: f.startDate, endDate: f.endDate });
+  return EXHIBITION_DAY_CHOICES.includes(days) ? String(days) : '';
+}
+
+/** Live "people reached" for an exhibition: counted × 0.8 × days. */
+function ExhibitionEstimate({ form }) {
+  const days = n(form.exhibitionDays);
+  // Only a valid choice (2–9 days) gives a sum; anything else waits for one.
+  if (!n(form.total) || !EXHIBITION_DAY_CHOICES.includes(days)) return null;
+  return (
+    <Form.Text>
+      People reached: {fmt(form.total)} × {EXHIBITION_FACTOR} × {fmt(days)} day{days === 1 ? '' : 's'} = <strong>{fmt(peopleReached({ total: n(form.total), isExhibition: true, exhibitionDays: days }))}</strong>
+    </Form.Text>
+  );
+}
 
 /** One breakdown (sex / age / nationality): inputs + live "adds up" check + "not recorded". */
 function Breakdown({ title, group, parts, form, set, toggleNotRecorded, children }) {
@@ -170,16 +192,33 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
               </div>
             </Form.Group>
             {form.source === 'nrep' && (
-              <Form.Group className="col-12 mb-2">
-                <div className={styles.exhibitionChoice}>
-                  <Form.Check
-                    type="switch"
-                    id="is-exhibition"
-                    label={<><strong>Exhibition</strong> <span className="text-muted">— an expo or stand over several days; the numbers are estimates</span></>}
-                    checked={form.isExhibition}
-                    onChange={(e) => setForm((f) => ({ ...f, isExhibition: e.target.checked, engagementType: e.target.checked ? 'exhibition_demo' : f.engagementType }))}
-                  />
-                </div>
+              <Form.Group className="col-sm-6 mb-2">
+                <Form.Label htmlFor="is-exhibition">Exhibition</Form.Label>
+                <Form.Check
+                  type="switch"
+                  id="is-exhibition"
+                  label={form.isExhibition ? 'Yes' : 'No'}
+                  checked={form.isExhibition}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setForm((f) => ({
+                      ...f,
+                      isExhibition: on,
+                      engagementType: on ? 'exhibition_demo' : f.engagementType,
+                      // Start from the event dates when they are already filled in.
+                      exhibitionDays: on && f.exhibitionDays === '' ? daysFromDates(f) : f.exhibitionDays,
+                    }));
+                  }}
+                />
+              </Form.Group>
+            )}
+            {form.source === 'nrep' && form.isExhibition && (
+              <Form.Group className="col-sm-6 mb-2">
+                <Form.Label>Days of the exhibition</Form.Label>
+                <Form.Select value={form.exhibitionDays} onChange={set('exhibitionDays')} required>
+                  <option value="">Choose…</option>
+                  {EXHIBITION_DAY_CHOICES.map((d) => <option key={d} value={String(d)}>{d} days</option>)}
+                </Form.Select>
               </Form.Group>
             )}
             {form.source === 'third_party' && (
@@ -208,13 +247,13 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
               <Form.Text>The day it was held</Form.Text>
             </Form.Group>
             <Form.Group className="col-6 col-sm-4 mb-2">
-              <Form.Label>{form.isExhibition ? 'First day' : 'Event start'}</Form.Label>
-              <Form.Control type="date" value={form.startDate} onChange={set('startDate')} max={form.activityDate || today} required={form.isExhibition} />
-              <Form.Text>{form.isExhibition ? 'Of the exhibition' : 'If it ran several days'}</Form.Text>
+              <Form.Label>Event start</Form.Label>
+              <Form.Control type="date" value={form.startDate} onChange={set('startDate')} max={form.activityDate || today} />
+              <Form.Text>If it ran several days</Form.Text>
             </Form.Group>
             <Form.Group className="col-6 col-sm-4 mb-2">
-              <Form.Label>{form.isExhibition ? 'Last day' : 'Event end'}</Form.Label>
-              <Form.Control type="date" value={form.endDate} onChange={set('endDate')} min={form.activityDate || undefined} required={form.isExhibition} />
+              <Form.Label>Event end</Form.Label>
+              <Form.Control type="date" value={form.endDate} onChange={set('endDate')} min={form.activityDate || undefined} />
             </Form.Group>
             <Form.Group className="col-sm-6 mb-2">
               <Form.Label>District</Form.Label>
@@ -244,10 +283,11 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
           <div className={styles.participantsSide}>
           <h3 className="h6 fw-bold mb-2">Participants</h3>
           <Form.Group className="mb-2" style={{ maxWidth: 220 }}>
-            <Form.Label>{form.isExhibition ? 'Estimated visitors' : 'Total participants'}</Form.Label>
+            <Form.Label>{form.isExhibition ? 'Participants counted' : 'Total participants'}</Form.Label>
             <Form.Control type="number" min="1" step="1" inputMode="numeric" value={form.total} onChange={set('total')} required />
+            {form.isExhibition && <ExhibitionEstimate form={form} />}
           </Form.Group>
-          {form.isExhibition && <p className="small text-muted">Counted once for the whole exhibition. Give the best estimate for each breakdown, or tick “Not recorded”.</p>}
+
           <Breakdown title="Sex" group="sex" parts={[['male', 'Male'], ['female', 'Female']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded} />
           <Breakdown title="Age" group="age" parts={[['age18to24', '18–24'], ['age25to35', '25–35'], ['age36plus', '36+']]} form={form} set={set} toggleNotRecorded={toggleNotRecorded}>
             {form.ageSplitEstimated && <div className="small text-muted mt-1">18–24 / 25–35 split is an estimate (the form recorded “below 35”).</div>}
@@ -460,7 +500,7 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
                       </div>
                     </td>
                     <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
-                    <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">estimate</div>}</td>
+                    <td className={styles.num}>{fmt(peopleReached(e))}{e.isExhibition && <div className="small text-muted">est. from {fmt(e.total)} counted</div>}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('sex') ? '—' : fmt(e.female)}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('nationality') ? '—' : fmt(e.refugee)}</td>
                     <td className="text-end text-nowrap">

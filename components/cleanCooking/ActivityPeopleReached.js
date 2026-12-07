@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { Card } from 'react-bootstrap';
 import { useCleanCookingParticipants, useCleanCookingStatus } from '@/hooks/useCleanCooking';
-import { participantLabel, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { participantLabel, peopleReached, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
 import { eventDates } from './ParticipantsPanel';
 import styles from './CleanCooking.module.css';
 
@@ -56,7 +56,7 @@ export default function ActivityPeopleReached({ projectId, activityId }) {
                       <td className="text-nowrap">{eventDates(e)}</td>
                       <td>{e.eventName || (e.engagementType === 'other' ? e.engagementOther : participantLabel('engagementType', e.engagementType))}</td>
                       <td>{e.district}{e.venue ? ` · ${e.venue}` : ''}</td>
-                      <td className={styles.num}>{fmt(e.total)}</td>
+                      <td className={styles.num}>{fmt(peopleReached(e))}{e.isExhibition && <div className="small text-muted">est. from {fmt(e.total)} counted</div>}</td>
                     </tr>
                   ))}
                 </tbody>

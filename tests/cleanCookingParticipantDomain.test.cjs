@@ -114,19 +114,38 @@ test('district and month rows split people into women, men and not recorded', ()
 });
 
 test('exhibitions: NREP only, need first and last day, counted inside the NREP total', () => {
-  const expo = { ...base, isExhibition: true, engagementType: 'exhibition_demo', activityDate: '2025-10-20', startDate: '2025-10-20', endDate: '2025-10-22' };
+  const expo = { ...base, isExhibition: true, exhibitionDays: 3, engagementType: 'exhibition_demo', activityDate: '2025-10-20' };
   assert.equal(validateParticipantEvent(expo).record.isExhibition, true);
   assert.throws(() => validateParticipantEvent({ ...expo, source: 'third_party', eventName: 'Expo' }), /NREP activities only/);
-  assert.throws(() => validateParticipantEvent({ ...expo, startDate: '', endDate: '' }), /first and last day/);
-  // Imports may lack the span (it is flagged elsewhere).
-  assert.equal(validateParticipantEvent({ ...expo, startDate: null, endDate: null }, { strict: false }).record.isExhibition, true);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: '' }), /number of days/);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 0 }), /number of days/);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 1 }), /from 2 to 9/);
+  assert.throws(() => validateParticipantEvent({ ...expo, exhibitionDays: 10 }), /from 2 to 9/);
+  assert.equal(validateParticipantEvent({ ...expo, exhibitionDays: 9 }).record.exhibitionDays, 9);
+  assert.equal(validateParticipantEvent(expo).record.exhibitionDays, 3);
+  // Imports may lack the days.
+  assert.equal(validateParticipantEvent({ ...expo, exhibitionDays: null }, { strict: false }).record.isExhibition, true);
   assert.equal(validateParticipantEvent(base).record.isExhibition, false);
 
   const { nrep } = summarizeParticipantLog([
     { ...base, total: 100, male: 50, female: 50 },
     { ...expo, total: 1898, male: 676, female: 1222 },
   ]);
-  assert.equal(nrep.total, 1998);
+  // 1,898 counted × 0.8 × 3 days = 4,555; breakdowns scale with it.
+  assert.equal(nrep.total, 100 + 4555);
   assert.equal(nrep.events, 2);
-  assert.deepEqual(nrep.exhibitions, { events: 1, people: 1898 });
+  assert.deepEqual(nrep.exhibitions, { events: 1, counted: 1898, people: 4555 });
+  assert.equal(nrep.sex.male + nrep.sex.female, nrep.total);
+});
+
+test('exhibition reach: counted × 0.8 × days, both ends included; 1 day without a span', () => {
+  const { peopleReached, exhibitionDays } = require('../lib/cleanCooking/participantDomain');
+  const expo = { isExhibition: true, total: 2500, startDate: '2026-10-19', endDate: '2026-10-22' };
+  assert.equal(exhibitionDays(expo), 4);
+  assert.equal(peopleReached(expo), 8000);
+  assert.equal(peopleReached({ ...expo, startDate: null, endDate: null }), 2000);
+  assert.equal(peopleReached({ ...expo, isExhibition: false }), 2500);
+  // The days entered win over the dates.
+  assert.equal(peopleReached({ ...expo, exhibitionDays: 7 }), 14000);
+  assert.equal(peopleReached({ isExhibition: true, total: 10, startDate: '2025-10-20', endDate: '2025-10-20' }), 8);
 });
