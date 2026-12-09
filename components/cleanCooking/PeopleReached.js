@@ -14,7 +14,7 @@ import dynamic from 'next/dynamic';
 import { Button, Form } from 'react-bootstrap';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCleanCookingParticipants } from '@/hooks/useCleanCooking';
-import { summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import { CollapseToggle, useCollapse } from '@/components/ui/Collapsible';
@@ -26,6 +26,7 @@ const ReachMap = dynamic(() => import('./ReachMap'), {
 });
 const SOURCES = [
   { value: 'nrep', label: 'NREP activities', noun: 'NREP events' },
+  { value: 'exhibitions', label: 'Exhibitions (estimates)', noun: 'exhibitions' },
   { value: 'third_party', label: 'Partner events', noun: 'partner events' },
   { value: 'all', label: 'NREP + partner (combined)', noun: 'events' },
 ];
@@ -147,8 +148,11 @@ export default function PeopleReached({ projectId, onNavigate }) {
   const { data } = useCleanCookingParticipants(projectId);
   const [source, setSource] = useState('nrep');
   const s = useMemo(() => {
-    const events = (data?.events || []).filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party'));
-    return summarizeParticipants(events);
+    // Every view uses the numbers actually recorded, except "Exhibitions
+    // (estimates)", which shows NREP exhibitions alone, scaled by the formula.
+    const all = data?.events || [];
+    if (source === 'exhibitions') return summarizeParticipants(all.filter((e) => e.source !== 'third_party' && e.isExhibition), { estimates: true });
+    return summarizeParticipants(all.filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party')));
   }, [data, source]);
   if (!data || data.notDeployed || !data.events.length) return null;
 
@@ -156,13 +160,14 @@ export default function PeopleReached({ projectId, onNavigate }) {
   const shown = SOURCES.find((o) => o.value === source);
   const districts = s.byDistrict.slice(0, 15);
   const months = s.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
-  // Exhibitions (NREP only) are in the total; say how many people they add, as estimates.
   const ex = s.exhibitions;
-  const reachedHint = ex.events
-    ? `${fmt(s.events - ex.events)} ${shown.noun} + ${fmt(ex.events)} exhibition${ex.events === 1 ? '' : 's'} (${fmt(ex.people)} est.)`
-    : `${fmt(s.events)} ${shown.noun}`;
+  const reachedHint = source === 'exhibitions'
+    ? `${fmt(ex.events)} exhibitions · ${fmt(ex.counted)} counted`
+    : `${fmt(s.events)} ${shown.noun}${ex.events ? ` · ${fmt(ex.events)} exhibition${ex.events === 1 ? '' : 's'}` : ''}`;
   const description = source === 'nrep'
-    ? `From the participant log. Partner events (${fmt(tp.total)} people at ${fmt(tp.events)} events) are counted separately.`
+    ? `From the participant log: the numbers actually recorded. Exhibition estimates are under “Exhibitions (estimates)”; partner events (${fmt(tp.total)} people at ${fmt(tp.events)} events) are counted separately.`
+    : source === 'exhibitions'
+      ? `NREP exhibitions only. People reached = participants counted × ${EXHIBITION_FACTOR} × days of the exhibition. Estimates: not added to NREP’s ${fmt(nrep.total)}.`
     : source === 'third_party'
       ? `Events run by partners where NREP took part. Not part of NREP’s ${fmt(nrep.total)}.`
       : `NREP (${fmt(nrep.total)}) and partner events (${fmt(tp.total)}) added together. Report them separately.`;
@@ -175,7 +180,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
       action={(
         <div className="d-flex flex-wrap gap-2 justify-content-end">
           <Form.Select size="sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Events shown" style={{ width: 'auto' }}>
-            {SOURCES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {SOURCES.filter((o) => o.value !== 'exhibitions' || nrep.exhibitions?.events).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Form.Select>
           <Button size="sm" className={`${styles.secondaryButton} no-print`} onClick={() => onNavigate('participants')}>Participant log</Button>
         </div>
@@ -183,7 +188,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
       className="mb-3"
     >
       <div className="row g-3 mb-3">
-        <div className="col-sm-6 col-xl-3"><MetricCard tone="teal" label="People reached" value={fmt(s.total)} hint={reachedHint} icon="bi-people" /></div>
+        <div className="col-sm-6 col-xl-3"><MetricCard tone="teal" label="People reached" value={source === 'exhibitions' ? `≈ ${fmt(s.total)}` : fmt(s.total)} hint={reachedHint} icon="bi-people" /></div>
         <div className="col-sm-6 col-xl-3"><MetricCard tone="blue" label="Women" value={pct(s.sex.female, s.sex.female + s.sex.male)} hint={`${fmt(s.sex.female)} women · ${fmt(s.sex.male)} men`} icon="bi-gender-female" /></div>
         <div className="col-sm-6 col-xl-3"><MetricCard tone="green" label="Refugees" value={fmt(s.nationality.refugee)} hint={`${fmt(s.context.humanitarian)} at humanitarian events`} icon="bi-shield-plus" /></div>
         <div className="col-sm-6 col-xl-3">

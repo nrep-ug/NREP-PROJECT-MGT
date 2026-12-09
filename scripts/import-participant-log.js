@@ -31,7 +31,7 @@ require('dotenv').config({ path: '.env.local' });
 const fs = require('fs');
 const { Client, Databases, ID, Query } = require('node-appwrite');
 const { CLEAN_COOKING_COLLECTION_IDS: CC } = require('../lib/cleanCooking/schema.cjs');
-const { peopleReached, validateParticipantEvent } = require('../lib/cleanCooking/participantDomain');
+const { validateParticipantEvent } = require('../lib/cleanCooking/participantDomain');
 
 const arg = (name) => (process.argv.find((a) => a.startsWith(`--${name}=`)) || '').split('=').slice(1).join('=');
 const APPLY = process.argv.includes('--apply');
@@ -144,10 +144,10 @@ async function main() {
     if (found && !replaceable(found)) {
       plan.keptEdited += 1;
       console.log(`  kept (edited in the app): ${label(found)}`);
-      totals[found.source] += peopleReached(found);
+      totals[found.source] += found.total;
       continue;
     }
-    totals[record.source] += peopleReached(record);
+    totals[record.source] += record.total;
     if (problems.length) {
       plan.flagged += 1;
       console.log(`  needs review: ${label(record)} — ${problems.join(' ')}`);
@@ -165,7 +165,7 @@ async function main() {
     for (const d of existing.filter((e) => e.source === REPLACE && !fileKeys.has(e.importKey))) {
       if (!replaceable(d)) {
         plan.keptEdited += 1;
-        totals[d.source] += peopleReached(d);
+        totals[d.source] += d.total;
         console.log(`  kept (entered or edited in the app): ${label(d)}`);
         continue;
       }
@@ -174,7 +174,7 @@ async function main() {
       if (APPLY) await db.deleteDocument(DB_ID, CC.PARTICIPANT_EVENTS, d.$id);
     }
     const other = REPLACE === 'nrep' ? 'third_party' : 'nrep';
-    totals[other] = existing.filter((e) => e.source === other).reduce((n, e) => n + peopleReached(e), 0);
+    totals[other] = existing.filter((e) => e.source === other).reduce((n, e) => n + e.total, 0);
   }
 
   const verb = APPLY ? '' : 'would be ';

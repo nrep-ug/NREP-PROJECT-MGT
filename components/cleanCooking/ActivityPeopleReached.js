@@ -56,7 +56,7 @@ export default function ActivityPeopleReached({ projectId, activityId }) {
                       <td className="text-nowrap">{eventDates(e)}</td>
                       <td>{e.eventName || (e.engagementType === 'other' ? e.engagementOther : participantLabel('engagementType', e.engagementType))}</td>
                       <td>{e.district}{e.venue ? ` · ${e.venue}` : ''}</td>
-                      <td className={styles.num}>{fmt(peopleReached(e))}{e.isExhibition && <div className="small text-muted">est. from {fmt(e.total)} counted</div>}</td>
+                      <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">≈ {fmt(peopleReached(e))} est.</div>}</td>
                     </tr>
                   ))}
                 </tbody>

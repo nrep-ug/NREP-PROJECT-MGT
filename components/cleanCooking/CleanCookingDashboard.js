@@ -7,6 +7,7 @@ import { epcSalesSeries, marketLabel } from '@/lib/cleanCooking/marketDomain';
 import { TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
 import { HubsMapCard, TrainingMapCard } from './CleanCookingMapCards';
 import PeopleReached from './PeopleReached';
+import MediaReach from './MediaReach';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import { CollapseControls, CollapseProvider } from '@/components/ui/Collapsible';
@@ -189,28 +190,17 @@ export default function CleanCookingDashboard({ projectId, onNavigate }) {
 
       <PeopleReached projectId={projectId} onNavigate={onNavigate} />
 
-      {epcSales.total > 0 && (
-        <>
-          {otherTechTotal > 0 && (
-            <SectionCard
-              title={`Other clean cooking technologies sold: ${fmt(otherTechTotal)}`}
-              collapseId="other-tech"
-              description="Recorded at the same events as the EPC sales (Phase 1). Counted separately from EPCs."
-              className="mb-3"
-            >
-              <HorizontalBars data={otherTech} labelKey="product" unit="units" />
-            </SectionCard>
-          )}
-          <SectionCard
-            title="EPCs sold by district"
-            collapseId="epc-district"
-            description="Where the sales were recorded."
-            action={<Button size="sm" className={styles.secondaryButton} onClick={() => onNavigate('figures')}>All sales figures</Button>}
-            className="mb-3"
-          >
-            <HorizontalBars data={epcSales.byDistrict} labelKey="district" height={epcSales.byDistrict.length > 10 ? 'tall' : 'normal'} />
-          </SectionCard>
-        </>
+      <MediaReach />
+
+      {epcSales.total > 0 && otherTechTotal > 0 && (
+        <SectionCard
+          title={`Other clean cooking technologies sold: ${fmt(otherTechTotal)}`}
+          collapseId="other-tech"
+          description="Recorded at the same events as the EPC sales (Phase 1). Counted separately from EPCs."
+          className="mb-3"
+        >
+          <HorizontalBars data={otherTech} labelKey="product" unit="units" />
+        </SectionCard>
       )}
 
       {data.field && (

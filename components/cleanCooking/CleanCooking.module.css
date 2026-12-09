@@ -1,4 +1,5 @@
-/* Clean Cooking module — primary Dark Teal #054653, secondary Vibrant Teal #14B8A6 (CLAUDE.md). */
+/* Clean Cooking module — primary Dark Teal #054653, secondary Vibrant Teal #14B8A6 (CLAUDE.md).
+   Every var() carries its colour as a fallback: modals render outside .root. */
 .root {
   --cc-primary: #054653;
   --cc-secondary: #14B8A6;
@@ -18,7 +19,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--cc-primary);
+  color: var(--cc-primary, #054653);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -38,7 +39,7 @@
   border: 1.5px solid var(--nrep-card-border);
   background: #fff;
   box-shadow: 0 1px 2px rgba(5, 70, 83, 0.06);
-  color: var(--cc-primary);
+  color: var(--cc-primary, #054653);
   font: inherit;
   font-size: 0.84rem;
   font-weight: 600;
@@ -50,9 +51,9 @@
   gap: 0.4rem;
 }
 .subnavButton:hover { background: #E6F7F5; border-color: #14B8A6; }
-.subnavButton:focus-visible { outline: 2px solid var(--cc-primary); outline-offset: 2px; }
+.subnavButton:focus-visible { outline: 2px solid var(--cc-primary, #054653); outline-offset: 2px; }
 .subnavActive,
-.subnavActive:hover { background: var(--cc-primary); border-color: var(--cc-primary); color: #fff; box-shadow: 0 6px 14px rgba(5, 70, 83, 0.22); }
+.subnavActive:hover { background: var(--cc-primary, #054653); border-color: var(--cc-primary, #054653); color: #fff; box-shadow: 0 6px 14px rgba(5, 70, 83, 0.22); }
 
 .toolbar {
   display: flex;
@@ -67,18 +68,18 @@
 .primaryButton,
 .primaryButton:hover,
 .primaryButton:focus {
-  background: var(--cc-primary) !important;
-  border-color: var(--cc-primary) !important;
+  background: var(--cc-primary, #054653) !important;
+  border-color: var(--cc-primary, #054653) !important;
   color: #fff !important;
 }
 .primaryButton:hover { filter: brightness(1.15); }
 .secondaryButton,
 .secondaryButton:focus {
   background: #fff !important;
-  border: 1px solid var(--cc-secondary) !important;
-  color: var(--cc-primary) !important;
+  border: 1px solid var(--cc-secondary, #14B8A6) !important;
+  color: var(--cc-primary, #054653) !important;
 }
-.secondaryButton:hover { background: var(--cc-soft) !important; }
+.secondaryButton:hover { background: var(--cc-soft, #E6F7F5) !important; }
 
 .chartGrid {
   display: grid;
@@ -140,8 +141,8 @@
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 600;
-  background: var(--cc-soft);
-  color: var(--cc-primary);
+  background: var(--cc-soft, #E6F7F5);
+  color: var(--cc-primary, #054653);
   white-space: nowrap;
 }
 .pillMuted { background: var(--nrep-disabled-bg); color: var(--nrep-muted); }
@@ -153,14 +154,14 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.6rem 1rem;
-  background: var(--cc-soft);
-  color: var(--cc-primary);
+  background: var(--cc-soft, #E6F7F5);
+  color: var(--cc-primary, #054653);
   font-weight: 700;
   font-size: 0.86rem;
 }
 
-.barTrack { height: 8px; border-radius: 999px; background: var(--cc-soft); overflow: hidden; min-width: 80px; }
-.barFill { height: 100%; background: var(--cc-secondary); border-radius: 999px; }
+.barTrack { height: 8px; border-radius: 999px; background: var(--cc-soft, #E6F7F5); overflow: hidden; min-width: 80px; }
+.barFill { height: 100%; background: var(--cc-secondary, #14B8A6); border-radius: 999px; }
 
 .enableCard { text-align: center; padding: 2.5rem 1rem; }
 .enableIcon {
@@ -169,8 +170,8 @@
   width: 56px;
   height: 56px;
   border-radius: 16px;
-  background: var(--cc-soft);
-  color: var(--cc-primary);
+  background: var(--cc-soft, #E6F7F5);
+  color: var(--cc-primary, #054653);
   font-size: 1.6rem;
   margin-bottom: 0.75rem;
 }
@@ -210,7 +211,7 @@
   align-items: center;
   padding: 0.6rem 0.7rem;
   border-radius: 10px;
-  background: var(--cc-soft);
+  background: var(--cc-soft, #E6F7F5);
   font-size: 0.85rem;
 }
 .hubAvatar {

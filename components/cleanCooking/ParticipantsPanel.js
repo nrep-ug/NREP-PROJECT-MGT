@@ -204,7 +204,6 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
                     setForm((f) => ({
                       ...f,
                       isExhibition: on,
-                      engagementType: on ? 'exhibition_demo' : f.engagementType,
                       // Start from the event dates when they are already filled in.
                       exhibitionDays: on && f.exhibitionDays === '' ? daysFromDates(f) : f.exhibitionDays,
                     }));
@@ -227,15 +226,13 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
                 <Form.Control value={form.eventName} onChange={set('eventName')} maxLength={200} required placeholder="e.g. World Refugee Day, Kiryandongo" />
               </Form.Group>
             )}
-            {!form.isExhibition && (
             <Form.Group className="col-sm-6 mb-2">
               <Form.Label>Type of engagement</Form.Label>
               <Form.Select value={form.engagementType} onChange={set('engagementType')}>
                 {PARTICIPANT_OPTIONS.engagementType.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Form.Select>
             </Form.Group>
-            )}
-            {!form.isExhibition && form.engagementType === 'other' && (
+            {form.engagementType === 'other' && (
               <Form.Group className="col-sm-6 mb-2">
                 <Form.Label>Which type?</Form.Label>
                 <Form.Control value={form.engagementOther} onChange={set('engagementOther')} maxLength={120} required />
@@ -500,7 +497,7 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
                       </div>
                     </td>
                     <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
-                    <td className={styles.num}>{fmt(peopleReached(e))}{e.isExhibition && <div className="small text-muted">est. from {fmt(e.total)} counted</div>}</td>
+                    <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">≈ {fmt(peopleReached(e))} est.</div>}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('sex') ? '—' : fmt(e.female)}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('nationality') ? '—' : fmt(e.refugee)}</td>
                     <td className="text-end text-nowrap">
