@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CAMPAIGN_REACH, MEDIA_POPULATION, MEDIA_SOURCE, summarizeMedia } from '@/lib/cleanCooking/mediaReachFigures';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
@@ -10,8 +10,11 @@ const MEDIA = summarizeMedia();
 const COLORS = { TV: '#054653', Radio: '#14B8A6', Billboard: '#9BD9CF' };
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 const pct = (f) => `${Math.round(f * 1000) / 10}%`;
+const millions = (v) => `${Math.round(v / 100000) / 10}M`;
 const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-UG', { month: 'short', year: 'numeric' });
 const MONTH_ROWS = MEDIA.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
+// Station label carries its number of engagements, e.g. "CBS (4)".
+const withCount = (rows) => rows.map((s) => ({ ...s, label: `${s.station} (${s.placements})` }));
 
 const tooltipBox = { background: '#fff', border: '1px solid #DBE7EC', borderRadius: 8, padding: '0.5rem 0.75rem', fontSize: 13 };
 
@@ -28,13 +31,34 @@ function MonthTooltip({ active, payload, label }) {
 function StationTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const s = payload[0].payload;
-  const listenership = s.listenershipMin === s.listenershipMax ? pct(s.listenershipMax) : `${pct(s.listenershipMin)}–${pct(s.listenershipMax)} (highest used)`;
+  const perAiring = s.perAiring.length === 1
+    ? `${fmt(s.placements)} × ${fmt(s.perAiring[0])}`
+    : `${fmt(s.placements)} engagements of ${s.perAiring.map(fmt).join(' / ')}`;
   return (
     <div style={tooltipBox}>
       <div style={{ fontWeight: 700 }}>{s.station} · {s.medium}</div>
-      <div>{fmt(s.audiencePerAiring)} potential audience per airing</div>
-      <div className="text-muted">{fmt(MEDIA_POPULATION)} × {listenership} × {pct(CAMPAIGN_REACH)}</div>
-      <div>{fmt(s.placements)} placement{s.placements === 1 ? '' : 's'}</div>
+      <div>Total reach: {fmt(s.totalReach)}</div>
+      <div className="text-muted">{perAiring}</div>
+      <div className="text-muted">Each: {fmt(MEDIA_POPULATION)} × {pct(s.listenership)} × {pct(CAMPAIGN_REACH)}</div>
+      <div>Unique individual reach: {fmt(s.uniqueReach)}</div>
+    </div>
+  );
+}
+
+function StationBars({ rows }) {
+  return (
+    <div className={rows.length > 10 ? styles.chartBoxTall : styles.chartBox}>
+      <ResponsiveContainer>
+        <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 56, bottom: 4, left: 8 }}>
+          <CartesianGrid horizontal={false} stroke="#E6EEF1" />
+          <XAxis type="number" tickFormatter={millions} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="label" width={200} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
+          <Tooltip content={<StationTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
+          <Bar dataKey="totalReach" maxBarSize={18} shape={(props) => <rect x={props.x} y={props.y} width={props.width} height={props.height} rx={3} fill={COLORS[props.payload.medium]} />}>
+            <LabelList dataKey="totalReach" position="right" formatter={millions} style={{ fontSize: 11, fill: '#667982' }} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -46,7 +70,7 @@ export default function MediaReach() {
     <SectionCard
       title="Media reach (indirect)"
       collapseId="media-reach"
-      description={`Radio, TV and billboard placements, ${span}. Counted as placements, not people, and never added to people reached directly. Source: ${MEDIA_SOURCE}.`}
+      description={`Radio, TV and billboard placements, ${span}. Never added to people reached directly. Source: ${MEDIA_SOURCE}.`}
       className="mb-3"
     >
       <div className="row g-3 mb-3">
@@ -80,25 +104,18 @@ export default function MediaReach() {
         </ResponsiveContainer>
       </div>
 
-      <div className="small fw-bold text-muted text-uppercase mb-1">Potential audience per airing, by station</div>
+      <div className="small fw-bold text-muted text-uppercase mb-1">Total reach by station (engagements)</div>
       <p className="small text-muted mb-2">
-        {fmt(MEDIA_POPULATION)} × the station&apos;s listenership × {pct(CAMPAIGN_REACH)} campaign reach, for one airing. Not added up across airings: the same listeners hear a station many times.
+        Each engagement: {fmt(MEDIA_POPULATION)} × the station&apos;s listenership × {pct(CAMPAIGN_REACH)} campaign reach, as in the tracker. A station&apos;s bar adds up all its engagements.
       </p>
-      <div className={styles.chartBoxTall}>
-        <ResponsiveContainer>
-          <BarChart data={MEDIA.airTime} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
-            <CartesianGrid horizontal={false} stroke="#E6EEF1" />
-            <XAxis type="number" tickFormatter={(v) => `${Math.round(v / 100000) / 10}M`} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} />
-            <YAxis type="category" dataKey="station" width={170} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
-            <Tooltip content={<StationTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-            <Bar dataKey="audiencePerAiring" radius={[0, 4, 4, 0]} maxBarSize={18} shape={(props) => <rect x={props.x} y={props.y} width={props.width} height={props.height} rx={3} fill={COLORS[props.payload.medium]} />} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="d-flex gap-3 small text-muted mt-1">
+      <StationBars rows={withCount(MEDIA.airTime)} />
+      <div className="d-flex gap-3 small text-muted mt-1 mb-4">
         <span><span style={{ display: 'inline-block', width: 10, height: 10, background: COLORS.TV, marginRight: 6 }} />TV</span>
         <span><span style={{ display: 'inline-block', width: 10, height: 10, background: COLORS.Radio, marginRight: 6 }} />Radio</span>
       </div>
+
+      <div className="small fw-bold text-muted text-uppercase mb-2">Total reach by billboard site (quarters on display)</div>
+      <StationBars rows={withCount(MEDIA.billboards)} />
     </SectionCard>
   );
 }
