@@ -8,11 +8,13 @@ import AppLayout from '@/components/AppLayout';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 import { authenticatedFetch } from '@/lib/apiClient';
+import { useProjectBudgets } from '@/hooks/useProjects';
 
 export default function ClientDetailsPage() {
     const router = useRouter();
     const params = useParams();
     const { user, loading: authLoading } = useAuth();
+    const { data: budgets = {} } = useProjectBudgets(user);
     const { toast, showToast, hideToast } = useToast();
 
     const [client, setClient] = useState(null);
@@ -277,7 +279,7 @@ export default function ClientDetailsPage() {
                                                 <th className="ps-4 py-3 border-0">Project</th>
                                                 <th className="py-3 border-0">Status</th>
                                                 <th className="py-3 border-0">Timeline</th>
-                                                <th className="py-3 border-0 text-end pe-4">Budget</th>
+                                                {projects.some((p) => p.$id in budgets) && <th className="py-3 border-0 text-end pe-4">Budget</th>}
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -293,9 +295,9 @@ export default function ClientDetailsPage() {
                                                             {new Date(project.startDate).toLocaleDateString()} - {new Date(project.endDate).toLocaleDateString()}
                                                         </div>
                                                     </td>
-                                                    <td className="text-end pe-4">
-                                                        {project.budgetAmount ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(project.budgetAmount) : '-'}
-                                                    </td>
+                                                    {projects.some((p) => p.$id in budgets) && <td className="text-end pe-4">
+                                                        {!(project.$id in budgets) ? '' : budgets[project.$id] ? new Intl.NumberFormat('en-US', { style: 'currency', currency: project.budgetCurrency || 'USD' }).format(budgets[project.$id]) : '-'}
+                                                    </td>}
                                                 </tr>
                                             )) : (
                                                 <tr>

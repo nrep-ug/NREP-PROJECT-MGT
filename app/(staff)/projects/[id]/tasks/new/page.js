@@ -77,7 +77,7 @@ function NewTaskContent() {
       const milestonesResponse = await databases.listDocuments(
         DB_ID,
         COLLECTIONS.MILESTONES,
-        [Query.equal('projectId', params.id), Query.orderAsc('startDate')]
+        [Query.equal('projectId', params.id), Query.orderAsc('startDate'), Query.limit(500)]
       );
       setMilestones(milestonesResponse.documents);
 

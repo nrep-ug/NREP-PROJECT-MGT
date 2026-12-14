@@ -77,6 +77,30 @@ export function useUpcomingActivities(user) {
   });
 }
 
+/** Open activities the signed-in person is responsible for, soonest due first. */
+export function useMyActivities(user) {
+  const userId = userIdOf(user);
+  return useQuery({
+    queryKey: ['dashboard', 'my-activities', userId],
+    enabled: Boolean(userId),
+    ...RESILIENT,
+    queryFn: async () => {
+      try {
+        const res = await databases.listDocuments(DB_ID, COLLECTIONS.MILESTONES, [
+          Query.contains('assignedTo', userId),
+          Query.equal('status', ['open', 'delayed']),
+          Query.limit(100),
+        ]);
+        const due = (a) => a.dueDate || '9999';
+        return res.documents.sort((a, b) => due(a).localeCompare(due(b)) || String(a.activityCode || '').localeCompare(String(b.activityCode || ''), undefined, { numeric: true }));
+      } catch (error) {
+        if (error?.code === 400) return []; // The column is not on the server yet.
+        throw error;
+      }
+    },
+  });
+}
+
 /** Staff only: open tasks assigned to me + hours logged this week. */
 export function useMyWork(user) {
   const userId = userIdOf(user);

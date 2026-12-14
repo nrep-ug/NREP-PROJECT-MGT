@@ -83,3 +83,33 @@ export function useOrganization(organizationId) {
         enabled: !!organizationId,
     });
 }
+
+/** Whole-system totals for the admin dashboard. A count that fails is null. */
+export function useAdminCounts(organizationId) {
+    return useQuery({
+        queryKey: [...adminKeys.users, 'counts', organizationId],
+        queryFn: async () => {
+            const count = async (collection, queries) => {
+                try {
+                    const response = await databases.listDocuments(DB_ID, collection, [...queries, Query.limit(1)]);
+                    return response.total;
+                } catch (error) {
+                    console.error('Admin count failed:', error);
+                    return null;
+                }
+            };
+            const inOrganization = Query.equal('organizationId', organizationId);
+            const [users, activeUsers, staff, clients, projects, activeProjects] = await Promise.all([
+                count(COLLECTIONS.USERS, []),
+                count(COLLECTIONS.USERS, [Query.equal('status', 'active')]),
+                count(COLLECTIONS.USERS, [Query.equal('userType', 'staff')]),
+                count(COLLECTIONS.USERS, [Query.equal('userType', 'client')]),
+                count(COLLECTIONS.PROJECTS, [inOrganization]),
+                count(COLLECTIONS.PROJECTS, [inOrganization, Query.equal('status', 'active')]),
+            ]);
+            return { users, activeUsers, staff, clients, projects, activeProjects };
+        },
+        enabled: !!organizationId,
+        staleTime: 30000,
+    });
+}

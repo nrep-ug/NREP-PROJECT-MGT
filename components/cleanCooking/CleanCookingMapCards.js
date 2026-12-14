@@ -15,6 +15,7 @@ import { ACCESS_RADIUS_KM, MAP_SITES, overlappingSites, sitesBySettlement } from
 import { TRAINING_BY_LOCATION, TRAINING_SOURCE } from '@/lib/cleanCooking/trainingFigures';
 import SectionCard from '@/components/ui/SectionCard';
 import { HubKey, REACH_OPTIONS, TRAINING_METRICS, TrainingKey, metricValue } from './mapKeys';
+import { AllTimeTag } from './PeriodPicker';
 import styles from './CleanCooking.module.css';
 
 const mapLoading = () => <div className={styles.mapBox} style={{ display: 'grid', placeItems: 'center' }}><Spinner animation="border" size="sm" /></div>;
@@ -74,11 +75,11 @@ const PrintLink = () => (
   </Link>
 );
 
-export function TrainingMapCard({ registeredByDistrict }) {
+export function TrainingMapCard({ registeredByDistrict, period }) {
   const [metric, setMetric] = useState('all');
   const max = Math.max(...TRAINING_BY_LOCATION.map((r) => metricValue(r, metric)));
   return (
-    <SectionCard collapseId="map-training" title="Champion training" description={`${TRAINING_SOURCE} · reported`} action={<PrintLink />}>
+    <SectionCard collapseId="map-training" title="Champion training" description={<>{TRAINING_SOURCE} · reported<AllTimeTag period={period} /></>} action={<PrintLink />}>
       <div className={styles.mapControls}>
         <Form.Select size="sm" value={metric} onChange={(e) => setMetric(e.target.value)} aria-label="Who was trained">
           {TRAINING_METRICS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
@@ -90,14 +91,14 @@ export function TrainingMapCard({ registeredByDistrict }) {
   );
 }
 
-export function HubsMapCard() {
+export function HubsMapCard({ period }) {
   const [area, setArea] = useState('all');
   const [reach, setReach] = useState(ACCESS_RADIUS_KM);
   const focus = areaSites(area);
   const focusIds = focus?.map((s) => s.id) || null;
 
   return (
-    <SectionCard collapseId="map-hubs" title="Clean cooking hubs" description="Refugee settlements · internal decision guidance" action={<PrintLink />}>
+    <SectionCard collapseId="map-hubs" title="Clean cooking hubs" description={<>Refugee settlements · internal decision guidance<AllTimeTag period={period} /></>} action={<PrintLink />}>
       <div className={styles.mapControls}>
         <Form.Select size="sm" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">
           <option value="all">All hubs ({MAP_SITES.length})</option>

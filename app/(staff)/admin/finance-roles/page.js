@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Form, Spinner, Table } from 'react-bootstrap';
+import { Form, Spinner, Table } from 'react-bootstrap';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import AppLayout from '@/components/AppLayout';
 import Toast, { useToast } from '@/components/Toast';
 import EmptyState from '@/components/ui/EmptyState';
-import PageHeader from '@/components/ui/PageHeader';
+import {
+  AdminDenied, AdminHeader, AdminLoading, AdminPage, Avatar, CardTitle, Notice, Pill, adminStyles as styles,
+} from '@/components/admin/AdminUI';
 import { authenticatedFetch } from '@/lib/apiClient';
 
 const FINANCE_ROLE_OPTIONS = [
@@ -23,6 +25,7 @@ const FINANCE_ROLE_OPTIONS = [
  * team IDs are shown, only the three governance roles that matter.
  */
 export default function FinanceRoleManagementPage() {
+  const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { toast, showToast, hideToast } = useToast();
   const [users, setUsers] = useState([]);
@@ -88,32 +91,39 @@ export default function FinanceRoleManagementPage() {
     }
   };
 
-  if (authLoading) return <AppLayout user={user}><div className="text-center py-5"><Spinner animation="border" /></div></AppLayout>;
-  if (!user?.isAdmin) return <AppLayout user={user}><Alert variant="danger" className="mt-4">Administrator access is required.</Alert></AppLayout>;
+  if (authLoading) return <AdminLoading user={user} />;
+  if (!user?.isAdmin) return <AdminDenied user={user} />;
 
   return (
-    <AppLayout user={user}>
+    <AdminPage user={user}>
       <Toast toast={toast} onClose={hideToast} />
-      <PageHeader
-        eyebrow="Administration"
+      <AdminHeader
+        icon="bi-shield-check"
         title="Finance Roles"
-        description="Assign Finance Officer, Finance Reviewer, and Budget Approver access. These roles are organization-scoped and enforce segregation of duties server-side — a Finance Officer can never also be a Budget Approver."
+        description="Choose who holds Finance Officer, Finance Reviewer and Budget Approver access"
+        backLabel="Back to Admin Dashboard"
+        onBack={() => router.push('/admin')}
       />
 
-      {error && <Alert variant="danger">{error}</Alert>}
-      {loading ? <div className="text-center py-5"><Spinner animation="border" /></div> : staff.length === 0 ? (
-        <EmptyState icon="bi-people" title="No active staff" text="Active staff accounts will appear here." />
-      ) : (
-        <div className="table-responsive" style={{ background: 'var(--nrep-card-bg)', border: '1px solid var(--nrep-border)', borderRadius: 'var(--radius-lg)' }}>
-          <Table hover className="mb-0 align-middle">
+      <Notice className="mb-3">
+        These roles apply to your whole organization. To keep duties separate, a Finance Officer can never also be a Budget Approver.
+      </Notice>
+
+      {error && <Notice tone="danger" className="mb-3">{error}</Notice>}
+
+      <section className={`${styles.card} ${styles.cardFlush}`}>
+        <CardTitle
+          icon="bi-people"
+          title="Active Staff"
+          description="Changes are saved as soon as you make them"
+          action={!loading && <Pill tone="solid">{staff.length} staff</Pill>}
+        />
+        {loading ? <div className="text-center py-5 text-primary"><Spinner animation="border" /></div> : staff.length === 0 ? (
+          <EmptyState icon="bi-people" title="No active staff" text="Active staff accounts will appear here." />
+        ) : (
+          <Table responsive className={styles.table}>
             <thead>
-              <tr>
-                <th className="border-0 py-3 px-4 text-muted small fw-semibold text-uppercase">User</th>
-                <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Organization</th>
-                <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Finance role</th>
-                <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Budget Approver</th>
-                <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Last updated</th>
-              </tr>
+              <tr><th>User</th><th>Finance role</th><th>Budget Approver</th><th>Last updated</th></tr>
             </thead>
             <tbody>
               {staff.map((person) => {
@@ -121,14 +131,18 @@ export default function FinanceRoleManagementPage() {
                 const isSaving = savingId === person.accountId;
                 return (
                   <tr key={person.$id}>
-                    <td className="py-3 px-4">
-                      <div className="fw-semibold">{person.firstName} {person.lastName}</div>
-                      <div className="small text-muted">{person.email}</div>
+                    <td>
+                      <div className={styles.person}>
+                        <Avatar person={person} />
+                        <div>
+                          <div className={styles.personName}>{person.firstName} {person.lastName}</div>
+                          <div className={styles.personMeta}>{person.email}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="py-3 small text-muted">{user.organizationId}</td>
-                    <td className="py-3" style={{ maxWidth: 200 }}>
+                    <td style={{ minWidth: 190 }}>
                       <Form.Select
-                        size="sm"
+                        aria-label={`Finance role for ${person.firstName} ${person.lastName}`}
                         value={person.financeRole || ''}
                         disabled={isSaving}
                         onChange={(event) => updateFinanceRole(person, event.target.value)}
@@ -136,7 +150,7 @@ export default function FinanceRoleManagementPage() {
                         {FINANCE_ROLE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </Form.Select>
                     </td>
-                    <td className="py-3">
+                    <td>
                       <Form.Check
                         type="switch"
                         id={`approver-${person.$id}`}
@@ -147,14 +161,14 @@ export default function FinanceRoleManagementPage() {
                         title={person.financeRole === 'preparer' ? 'A Finance Officer cannot also be a Budget Approver.' : undefined}
                       />
                     </td>
-                    <td className="py-3 small text-muted">{person.$updatedAt ? new Date(person.$updatedAt).toLocaleDateString() : '—'}</td>
+                    <td className="text-muted">{person.$updatedAt ? new Date(person.$updatedAt).toLocaleDateString('en-GB') : '—'}</td>
                   </tr>
                 );
               })}
             </tbody>
           </Table>
-        </div>
-      )}
-    </AppLayout>
+        )}
+      </section>
+    </AdminPage>
   );
 }

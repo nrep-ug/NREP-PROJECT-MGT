@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import { useCleanCookingFieldReports, useCleanCookingMutation } from '@/hooks/useCleanCooking';
 import { FIELD_OPTIONS, labelOf } from '@/lib/cleanCooking/fieldOptions';
+import { inPeriod } from '@/lib/cleanCooking/period';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
 import styles from './CleanCooking.module.css';
@@ -56,8 +57,14 @@ function VerifyModal({ target, onHide, projectId, showToast }) {
   );
 }
 
-export default function FieldReportsPanel({ projectId, access, showToast }) {
-  const { data, isLoading, error } = useCleanCookingFieldReports(projectId);
+export default function FieldReportsPanel({ projectId, period, access, showToast }) {
+  const { data: all, isLoading, error } = useCleanCookingFieldReports(projectId);
+  const data = useMemo(() => all && {
+    ...all,
+    sales: all.sales.filter((s) => inPeriod(s.saleDate, period)),
+    leads: all.leads.filter((l) => inPeriod(l.generatedOn, period)),
+    followups: all.followups.filter((f) => inPeriod(f.conductedOn, period)),
+  }, [all, period]);
   const [view, setView] = useState('sales');
   const [statusFilter, setStatusFilter] = useState('');
   const [stageFilter, setStageFilter] = useState('');
@@ -67,7 +74,7 @@ export default function FieldReportsPanel({ projectId, access, showToast }) {
   const sales = useMemo(() => (data?.sales || []).filter((s) => !statusFilter || s.verificationStatus === statusFilter), [data, statusFilter]);
   const leads = useMemo(() => (data?.leads || []).filter((l) => !stageFilter || l.stage === stageFilter), [data, stageFilter]);
   const followups = data?.followups || [];
-  const pending = (data?.sales || []).filter((s) => s.verificationStatus === 'submitted' || s.verificationStatus === 'needs_review').length;
+  const pending = (all?.sales || []).filter((s) => s.verificationStatus === 'submitted' || s.verificationStatus === 'needs_review').length;
 
   if (isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (error) {
@@ -116,7 +123,7 @@ export default function FieldReportsPanel({ projectId, access, showToast }) {
       </div>
 
       {view === 'sales' && (sales.length === 0 ? (
-        <EmptyState icon="bi-cart" title="No champion sales yet" text="Sales recorded by champions in the portal appear here for verification." />
+        <EmptyState icon="bi-cart" title={period ? `No champion sales in ${period.label}` : 'No champion sales yet'} text="Sales recorded by champions in the portal appear here for verification." />
       ) : (
         <div className={styles.tableWrap}>
           <table className={`table table-hover ${styles.table}`}>
@@ -155,7 +162,7 @@ export default function FieldReportsPanel({ projectId, access, showToast }) {
       ))}
 
       {view === 'leads' && (leads.length === 0 ? (
-        <EmptyState icon="bi-person-plus" title="No leads yet" text="Leads recorded by champions appear here with their stage and next action." />
+        <EmptyState icon="bi-person-plus" title={period ? `No leads in ${period.label}` : 'No leads yet'} text="Leads recorded by champions appear here with their stage and next action." />
       ) : (
         <div className={styles.tableWrap}>
           <table className={`table table-hover ${styles.table}`}>
@@ -185,7 +192,7 @@ export default function FieldReportsPanel({ projectId, access, showToast }) {
       ))}
 
       {view === 'followups' && (followups.length === 0 ? (
-        <EmptyState icon="bi-telephone-forward" title="No follow-ups yet" text={`Champions are reminded to follow up customers who agreed, about a month after the sale.`} />
+        <EmptyState icon="bi-telephone-forward" title={period ? `No follow-ups in ${period.label}` : 'No follow-ups yet'} text={`Champions are reminded to follow up customers who agreed, about a month after the sale.`} />
       ) : (
         <div className={styles.tableWrap}>
           <table className={`table table-hover ${styles.table}`}>

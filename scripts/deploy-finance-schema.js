@@ -20,9 +20,12 @@ const {
 const {
   CLEAN_COOKING_COLLECTION_DEFINITIONS,
 } = require('../lib/cleanCooking/schema.cjs');
+const { LOGFRAME_COLLECTION_DEFINITIONS } = require('../lib/logframe/schema.cjs');
+
+const { PROJECT_WORK_TARGETS } = require('../lib/projectWork/schema.cjs');
 
 const APPLY = process.argv.includes('--apply');
-// --schema=finance (default) | --schema=clean-cooking
+// --schema=finance (default) | --schema=clean-cooking | --schema=logframe
 const SCHEMA = (process.argv.find((arg) => arg.startsWith('--schema=')) || '--schema=finance')
   .split('=')[1];
 const SCHEMAS = {
@@ -33,6 +36,10 @@ const SCHEMAS = {
   'clean-cooking': {
     label: 'Clean Cooking',
     targets: () => [...CLEAN_COOKING_COLLECTION_DEFINITIONS],
+  },
+  logframe: {
+    label: 'Logframe',
+    targets: () => [...LOGFRAME_COLLECTION_DEFINITIONS, ...PROJECT_WORK_TARGETS],
   },
 };
 if (!SCHEMAS[SCHEMA]) {

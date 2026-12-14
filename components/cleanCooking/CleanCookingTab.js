@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import { useCleanCookingMutation, useCleanCookingStatus } from '@/hooks/useCleanCooking';
+import { parsePeriod } from '@/lib/cleanCooking/period';
 import SectionCard from '@/components/ui/SectionCard';
 import CleanCookingDashboard from './CleanCookingDashboard';
 import CompanySalesPanel from './CompanySalesPanel';
@@ -13,11 +14,12 @@ import FieldReportsPanel from './FieldReportsPanel';
 import HubsPanel from './HubsPanel';
 import MarketFiguresPanel from './MarketFiguresPanel';
 import ParticipantsPanel from './ParticipantsPanel';
+import PeriodPicker from './PeriodPicker';
 import styles from './CleanCooking.module.css';
 
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
-  { key: 'participants', label: 'Participants', icon: 'bi-person-lines-fill' },
+  { key: 'participants', label: 'Participant log', icon: 'bi-person-lines-fill' },
   { key: 'field', label: 'Field reports', icon: 'bi-clipboard-data' },
   { key: 'figures', label: 'Sales figures', icon: 'bi-bar-chart-line' },
   { key: 'sales', label: 'Company sales', icon: 'bi-receipt' },
@@ -26,19 +28,26 @@ const SECTIONS = [
   { key: 'hubs', label: 'Hubs', icon: 'bi-house-gear' },
 ];
 
+// Sections whose records have no dates: the period can't change them.
+const UNDATED = ['companies', 'champions', 'hubs'];
+
 /**
  * Projects → [project] → Clean Cooking.
  * Shown by the project page only when the module is enabled (or to admins,
  * who see the "enable" card).
- * ?section=<key> opens a section; ?activity=<id> (with section=participants)
+ * ?section=<key> opens a section; ?period=2025-06..2025-08 limits every
+ * section with dates and stays when moving between them; ?activity=<id> (with section=participants)
  * starts a participant entry for that activity (link from an activity page).
  */
 export default function CleanCookingTab({ project, user, showToast }) {
   const searchParams = useSearchParams();
-  const [section, setSection] = useState(() => {
-    const wanted = searchParams.get('section');
-    return SECTIONS.some((s) => s.key === wanted) ? wanted : 'dashboard';
-  });
+  const router = useRouter();
+  const wanted = searchParams.get('section');
+  const section = SECTIONS.some((s) => s.key === wanted) ? wanted : 'dashboard';
+  const period = useMemo(() => parsePeriod(searchParams.get('period')), [searchParams]);
+  const hrefFor = (key, p) => `/projects/${project.$id}?tab=clean-cooking&section=${key}${p ? `&period=${p.value}` : ''}`;
+  const setSection = (key) => router.push(hrefFor(key, period), { scroll: false });
+  const setPeriod = (p) => router.replace(hrefFor(section, p), { scroll: false });
   const initialActivity = searchParams.get('activity');
   const status = useCleanCookingStatus(project.$id);
   const mutation = useCleanCookingMutation(project.$id);
@@ -78,6 +87,8 @@ export default function CleanCookingTab({ project, user, showToast }) {
 
   const access = status.data.access || {};
 
+  const picker = <PeriodPicker period={period} onChange={setPeriod} projectStart={project.startDate} undated={UNDATED.includes(section)} />;
+
   return (
     <div className={styles.root}>
       <div className={styles.header}>
@@ -101,11 +112,12 @@ export default function CleanCookingTab({ project, user, showToast }) {
         </nav>
       </div>
 
-      {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} onNavigate={setSection} />}
-      {section === 'participants' && <ParticipantsPanel projectId={project.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
-      {section === 'field' && <FieldReportsPanel projectId={project.$id} access={access} showToast={showToast} />}
-      {section === 'figures' && <MarketFiguresPanel projectId={project.$id} />}
-      {section === 'sales' && <CompanySalesPanel projectId={project.$id} access={access} showToast={showToast} />}
+      {section !== 'dashboard' && <div className={styles.topBar}>{picker}</div>}
+      {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} projectCode={project.code} period={period} periodPicker={picker} onNavigate={setSection} />}
+      {section === 'participants' && <ParticipantsPanel projectId={project.$id} period={period} userId={user?.authUser?.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
+      {section === 'field' && <FieldReportsPanel projectId={project.$id} period={period} access={access} showToast={showToast} />}
+      {section === 'figures' && <MarketFiguresPanel projectId={project.$id} period={period} />}
+      {section === 'sales' && <CompanySalesPanel projectId={project.$id} period={period} access={access} showToast={showToast} />}
       {section === 'companies' && <CompaniesPanel projectId={project.$id} access={access} showToast={showToast} />}
       {section === 'champions' && <ChampionsPanel projectId={project.$id} access={access} showToast={showToast} />}
       {section === 'hubs' && <HubsPanel projectId={project.$id} access={access} showToast={showToast} />}

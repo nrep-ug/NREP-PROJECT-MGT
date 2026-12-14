@@ -7,6 +7,7 @@
 
 import { NextResponse } from 'next/server';
 import { COLLECTIONS, adminDatabases, adminTeams, adminStorage, DB_ID, BUCKET_VERSIONS, Query } from '@/lib/appwriteAdmin';
+import { deleteProjectBudget, parseBudgetAmount, saveProjectBudget, withoutTotal } from '@/lib/projectBudgets';
 import { authenticateRequest, forbidOtherOrganization, isStaffContext } from '@/lib/routeAuth';
 
 const COL_PROJECTS = COLLECTIONS.PROJECTS;
@@ -36,7 +37,7 @@ export async function GET(request, { params }) {
     const orgError = forbidOtherOrganization(context, project.organizationId);
     if (orgError) return orgError;
 
-    return NextResponse.json({ project });
+    return NextResponse.json({ project: withoutTotal(project) });
   } catch (error) {
     console.error('[API /projects/[id] GET]', error);
     if (error.code === 404) {
@@ -84,7 +85,7 @@ export async function PATCH(request, { params }) {
     }
 
     // Allow updating only safe fields
-    const allowedFields = ['name', 'description', 'startDate', 'endDate', 'status', 'budgetAmount', 'budgetCurrency', 'clientId', 'fundingPartners', 'implementingPartners', 'technologies', 'themes'];
+    const allowedFields = ['name', 'description', 'startDate', 'endDate', 'status', 'budgetCurrency', 'clientId', 'fundingPartners', 'implementingPartners', 'technologies', 'themes'];
     const updates = {};
 
     for (const field of allowedFields) {
@@ -93,19 +94,25 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    if (Object.keys(updates).length === 0) {
+    // The total is kept privately, not on the project record.
+    const total = body.budgetAmount === undefined ? null : parseBudgetAmount(body.budgetAmount);
+
+    if (Object.keys(updates).length === 0 && total === null) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
     }
 
-    const project = await adminDatabases.updateDocument(DB_ID, COL_PROJECTS, id, updates);
+    if (total !== null) await saveProjectBudget(id, total, requesterId);
+    const project = Object.keys(updates).length
+      ? await adminDatabases.updateDocument(DB_ID, COL_PROJECTS, id, updates)
+      : existingProject;
 
-    return NextResponse.json({ project });
+    return NextResponse.json({ project: withoutTotal(project) });
   } catch (error) {
     console.error('[API /projects/[id] PATCH]', error);
     if (error.code === 404) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
-    return NextResponse.json({ error: error.message || 'Failed to update project' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to update project' }, { status: error.status || 500 });
   }
 }
 
@@ -202,6 +209,7 @@ export async function DELETE(request, { params }) {
     }
 
     // 6. Finally delete the project itself
+    await deleteProjectBudget(id);
     await adminDatabases.deleteDocument(DB_ID, COL_PROJECTS, id);
 
     return NextResponse.json({ success: true, message: 'Project and all related data successfully deleted' });

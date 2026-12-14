@@ -6,6 +6,7 @@ import { Button, Form, InputGroup, ProgressBar } from 'react-bootstrap';
 import { useProjectMilestones, useProjectTasks } from '@/hooks/useProjects';
 import { formatDate } from '@/lib/date';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { peopleText, usePeopleNames } from '@/components/activity/People';
 import styles from './ProjectViews.module.css';
 
 const STATUS_ICON = { open: 'bi-flag', reached: 'bi-flag-fill', closed: 'bi-archive' };
@@ -14,6 +15,10 @@ export default function ProjectMilestones({ project, user, showToast, canModify 
   const router = useRouter();
   const { data: milestones = [], isLoading: milestonesLoading } = useProjectMilestones(project?.$id);
   const { data: tasks = [] } = useProjectTasks(project?.$id);
+  const peopleNames = usePeopleNames(project?.$id);
+  const userId = user?.authUser?.$id;
+  const [onlyMine, setOnlyMine] = useState(false);
+  const mineCount = milestones.filter((m) => m.assignedTo?.includes(userId)).length;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -25,11 +30,12 @@ export default function ProjectMilestones({ project, user, showToast, canModify 
   };
 
   const filtered = useMemo(() => milestones.filter((m) => {
-    const matchesSearch = m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    if (onlyMine && !m.assignedTo?.includes(userId)) return false;
+    const matchesSearch = (m.activityCode || '').startsWith(searchTerm.trim()) || m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (m.description && m.description.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesStatus = statusFilter === 'all' || m.status === statusFilter;
     return matchesSearch && matchesStatus;
-  }), [milestones, searchTerm, statusFilter]);
+  }), [milestones, searchTerm, statusFilter, onlyMine, userId]);
 
   const stats = {
     total: milestones.length,
@@ -82,6 +88,7 @@ export default function ProjectMilestones({ project, user, showToast, canModify 
           <span className={styles.activityMetaItem} style={isOverdue ? { color: 'var(--nrep-danger)', fontWeight: 600 } : undefined}>
             <i className="bi bi-calendar-check" />{milestone.dueDate ? formatDate(milestone.dueDate) : 'No due date'}{isOverdue ? ' · Overdue' : ''}
           </span>
+          <span className={styles.activityMetaItem}><i className="bi bi-person" />{peopleText(peopleNames, milestone.assignedTo) || 'Nobody responsible yet'}</span>
           {count > 0 && <span className={styles.activityMetaItem}><i className="bi bi-list-task" />{count} task{count === 1 ? '' : 's'}</span>}
         </div>
         {count > 0 && (
@@ -115,6 +122,9 @@ export default function ProjectMilestones({ project, user, showToast, canModify 
             <option value="reached">Reached</option>
             <option value="closed">Closed</option>
           </Form.Select>
+          {mineCount > 0 && (
+            <Form.Check className="align-self-center" id="my-activities" label={`Mine only (${mineCount})`} checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
+          )}
           {canModify && (
             <Button onClick={() => router.push(`/projects/${project.$id}/milestones/new`)}>
               <i className="bi bi-plus-circle me-1" /><span className="d-none d-sm-inline">New Activity</span>

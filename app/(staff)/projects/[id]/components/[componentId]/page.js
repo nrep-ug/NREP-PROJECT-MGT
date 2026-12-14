@@ -56,7 +56,7 @@ export default function ComponentDetailPage() {
                 COLLECTIONS.MILESTONES,
                 [
                     Query.equal('projectId', params.id),
-                    Query.limit(100) // Adjust limit as needed
+                    Query.limit(500)
                 ]
             );
 

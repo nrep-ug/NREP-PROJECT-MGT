@@ -1,0 +1,75 @@
+/* Worksheet look: gridlines, frozen header and first columns, coloured result bands. */
+.wrap { overflow: auto; max-height: 78vh; border: 1px solid #9DB8BE; background: #fff; }
+.sheet { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; color: #17262D; font-size: 0.8rem; line-height: 1.4; }
+.sheet th,
+.sheet td { padding: 0.35rem 0.5rem; border-right: 1px solid #C9D8DC; border-bottom: 1px solid #C9D8DC; background: #fff; text-align: left; vertical-align: top; font-weight: 400; }
+
+.sheet thead { position: sticky; top: 0; z-index: 3; }
+.sheet thead th { background: #054653; border-color: #3B6C76; color: #fff; font-weight: 700; text-align: center; vertical-align: middle; }
+
+/* Bands */
+.sheet tbody tr[data-level='goal'] > *,
+.sheet tbody tr[data-level='pathway'] > * { background: #0B6B78; color: #fff; font-weight: 700; }
+.sheet tbody tr[data-level='outcome'] > * { background: #BFE8E2; font-weight: 600; }
+.sheet tbody tr[data-level='output'] > * { background: #E6F7F5; }
+.sheet tbody tr[data-level='output'] > th { font-weight: 600; }
+
+/* Workplan columns */
+.no { width: 4.2rem; min-width: 4.2rem; white-space: nowrap; }
+.name { width: 17rem; min-width: 17rem; max-width: 17rem; }
+.sheet tbody th.name { font-weight: 600; }
+.description { width: 26rem; min-width: 26rem; max-width: 26rem; }
+.indicator { width: 17rem; min-width: 17rem; max-width: 17rem; }
+.deliverable,
+.mov { width: 14rem; min-width: 14rem; max-width: 14rem; }
+.partners,
+.resources { width: 11rem; min-width: 11rem; max-width: 11rem; }
+.responsible { width: 9rem; min-width: 9rem; max-width: 9rem; }
+.sheet .center { text-align: center; }
+.sheet .month { width: 2.1rem; min-width: 2.1rem; padding: 0.3rem 0.1rem; font-size: 0.68rem; text-align: center; }
+.sheet td.month[data-on] { background: #14B8A6; }
+.sheet td.month[data-status='delayed'] { background: #E0912F; }
+.sheet td.month[data-status='completed'] { background: #054653; }
+.sheet td.month[data-status='in_preparation'] { background: #5B8FD6; }
+.sheet td.month[data-status='not_started'] { background: #8FB9BF; }
+.sheet td.month[data-status='cancelled'] { background: #D46A6A; }
+.sheet .money { min-width: 7.5rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.statusCol { width: 9.5rem; min-width: 9.5rem; }
+
+/* Freeze No. and the name, like the workbook's frozen panes. */
+@media (min-width: 768px) {
+  .sheet:not(.budget) .no { position: sticky; left: 0; z-index: 1; }
+  .sheet:not(.budget) .name { position: sticky; left: 4.2rem; z-index: 1; border-right: 2px solid #7FA3AB; }
+  .sheet:not(.budget) thead .no,
+  .sheet:not(.budget) thead .name { z-index: 4; }
+}
+
+.text { white-space: pre-line; }
+.cut { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 6; -webkit-box-orient: vertical; white-space: pre-line; }
+.more { padding: 0; border: 0; background: none; color: #0B6B78; font-size: 0.75rem; font-weight: 700; text-decoration: underline; }
+
+/* Budget sheet */
+.budget { width: 100%; min-width: 980px; }
+.activityCol { width: 24%; }
+.detailCol { width: 30%; }
+.headingCol { width: 11rem; }
+.sheet .qty { width: 5.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.sheet .activityCell { background: #F7FBFB; }
+.sheet .activityCell b { font-weight: 700; }
+.budget tr[data-first] > * { border-top: 1px solid #7FA3AB; }
+.sheet .note { color: #52666E; font-style: italic; }
+.sheet .total > * { background: #EEF3F5; font-weight: 700; }
+.sheet .total > th { text-align: right; }
+.sheet .total[data-kind='phase'] > * { background: #BFE8E2; }
+.sheet .total[data-kind='overall'] > * { background: #054653; color: #fff; }
+
+.status { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; background: #EEF2F4; color: #4A5D65; }
+.status[data-status='on_track'] { background: #E3F6EC; color: #14763F; }
+.status[data-status='in_preparation'] { background: #E8F0FB; color: #1F5FA8; }
+.status[data-status='delayed'] { background: #FDF0E1; color: #8F4C08; }
+.status[data-status='completed'] { background: #054653; color: #fff; }
+.status[data-status='cancelled'] { background: #FBE9E9; color: #A12A2A; }
+.statusSelect { padding-top: 0.1rem; padding-bottom: 0.1rem; border-radius: 4px; font-size: 0.78rem; }
+.statusSelect[data-status='delayed'] { background-color: #FDF0E1; border-color: #E0912F; }
+.statusSelect[data-status='on_track'] { background-color: #E3F6EC; border-color: #14B8A6; }
+.statusSelect[data-status='completed'] { background-color: #D5E5E8; border-color: #054653; }

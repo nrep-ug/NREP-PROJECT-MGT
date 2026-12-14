@@ -9,8 +9,10 @@ import {
   useCleanCookingSales,
 } from '@/hooks/useCleanCooking';
 import { periodFromLabel } from '@/lib/cleanCooking/domain';
+import { splitSalesByPeriod } from '@/lib/cleanCooking/period';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
+import { PartlyNote } from './PeriodPicker';
 import styles from './CleanCooking.module.css';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
@@ -232,7 +234,7 @@ function ImportModal({ show, onHide, projectId, showToast }) {
   );
 }
 
-export default function CompanySalesPanel({ projectId, access, showToast }) {
+export default function CompanySalesPanel({ projectId, period, access, showToast }) {
   const salesQuery = useCleanCookingSales(projectId);
   const companiesQuery = useCleanCookingCompanies(projectId);
   const mutation = useCleanCookingMutation(projectId);
@@ -243,12 +245,14 @@ export default function CompanySalesPanel({ projectId, access, showToast }) {
   const [showImport, setShowImport] = useState(false);
 
   const companies = useMemo(() => companiesQuery.data || [], [companiesQuery.data]);
-  const sales = useMemo(() => salesQuery.data || [], [salesQuery.data]);
+  const { sales, partly } = useMemo(() => splitSalesByPeriod(salesQuery.data || [], period), [salesQuery.data, period]);
   const companyName = useMemo(() => new Map(companies.map((c) => [c.$id, c.name])), [companies]);
-  const brands = useMemo(() => [...new Set(sales.map((s) => s.brand))].sort(), [sales]);
+  const brands = useMemo(() => [...new Set((salesQuery.data || []).map((s) => s.brand))].sort(), [salesQuery.data]);
   const periods = useMemo(() => [...new Set(sales.map((s) => s.periodLabel))], [sales]);
 
-  const filtered = sales.filter((s) => (!companyFilter || s.companyId === companyFilter) && (!periodFilter || s.periodLabel === periodFilter));
+  // A label chosen before the period changed may no longer be in the list.
+  const label = periods.includes(periodFilter) ? periodFilter : '';
+  const filtered = sales.filter((s) => (!companyFilter || s.companyId === companyFilter) && (!label || s.periodLabel === label));
   const filteredTotal = filtered.reduce((sum, s) => sum + (Number(s.quantity) || 0), 0);
 
   const remove = (sale) => {
@@ -265,7 +269,7 @@ export default function CompanySalesPanel({ projectId, access, showToast }) {
   return (
     <SectionCard
       title="Company sales"
-      description={`${fmt(filteredTotal)} EPCs in ${fmt(filtered.length)} records${companyFilter || periodFilter ? ' (filtered)' : ''}`}
+      description={`${fmt(filteredTotal)} EPCs in ${fmt(filtered.length)} records${companyFilter || label ? ' (filtered)' : ''}${period ? ` · ${period.label}` : ''}`}
       action={access.canWrite && (
         <div className={styles.toolbarGroup}>
           <Button size="sm" className={styles.secondaryButton} onClick={() => setShowImport(true)}><i className="bi bi-upload me-1" />Import spreadsheet</Button>
@@ -281,15 +285,18 @@ export default function CompanySalesPanel({ projectId, access, showToast }) {
               <option value="">All companies</option>
               {companies.map((c) => <option key={c.$id} value={c.$id}>{c.name}</option>)}
             </Form.Select>
-            <Form.Select size="sm" aria-label="Filter by period" value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} style={{ minWidth: 160 }}>
-              <option value="">All periods</option>
+            <Form.Select size="sm" aria-label="Filter by reporting period" value={label} onChange={(e) => setPeriodFilter(e.target.value)} style={{ minWidth: 160 }}>
+              <option value="">All reporting periods</option>
               {periods.map((p) => <option key={p}>{p}</option>)}
             </Form.Select>
           </div>
         </div>
+        <PartlyNote partly={partly} className="pb-3" />
       </div>
 
-      {sales.length === 0 ? (
+      {sales.length === 0 && period ? (
+        <EmptyState icon="bi-calendar-x" title={`No company sales reported for ${period.label}`} text="Companies report for their own stretches of months. Choose a longer period to see them." />
+      ) : sales.length === 0 ? (
         <EmptyState icon="bi-receipt" title="No sales recorded yet" text="Import the company sales spreadsheet (CSV) or add records one at a time." />
       ) : (
         <div className={styles.tableWrap}>

@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { databases, COLLECTIONS, DB_ID, ID, Permission, Role } from '@/lib/appwriteClient';
 import { useProjectComponents } from '@/hooks/useProjects';
 import AppLayout from '@/components/AppLayout';
+import { PeopleChecklist } from '@/components/activity/People';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -27,7 +28,8 @@ export default function NewMilestonePage() {
     startDate: '',
     dueDate: '',
     actualDueDate: '',
-    components: []
+    components: [],
+    assignedTo: []
   });
 
   // Fetch project components
@@ -131,6 +133,7 @@ export default function NewMilestonePage() {
           dueDate: formData.dueDate || null,
           actualDueDate: formData.actualDueDate || null,
           components: formData.components || [],
+          assignedTo: formData.assignedTo,
           createdBy: user.authUser.$id,
         }),
       });
@@ -287,6 +290,8 @@ export default function NewMilestonePage() {
                 </Form.Group>
               </Col>
             </Row>
+
+            <PeopleChecklist projectId={params.id} value={formData.assignedTo} onChange={(assignedTo) => setFormData(prev => ({ ...prev, assignedTo }))} disabled={submitting} />
 
             <Form.Group className="mb-3">
               <Form.Label>Actual Due Date</Form.Label>

@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { databases, COLLECTIONS, DB_ID, Query } from '@/lib/appwriteClient';
 import { useProjectComponents } from '@/hooks/useProjects';
 import AppLayout from '@/components/AppLayout';
+import { PeopleChecklist } from '@/components/activity/People';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -29,7 +30,8 @@ export default function EditMilestonePage() {
     startDate: '',
     dueDate: '',
     actualDueDate: '',
-    components: []
+    components: [],
+    assignedTo: []
   });
 
   // Fetch project components
@@ -77,10 +79,12 @@ export default function EditMilestonePage() {
         name: milestoneDoc.name || '',
         description: milestoneDoc.description || '',
         status: milestoneDoc.status || 'open',
-        startDate: milestoneDoc.startDate || '',
-        dueDate: milestoneDoc.dueDate || '',
-        actualDueDate: milestoneDoc.actualDueDate || '',
-        components: milestoneDoc.components || []
+        // Date fields need plain dates, not full timestamps.
+        startDate: (milestoneDoc.startDate || '').slice(0, 10),
+        dueDate: (milestoneDoc.dueDate || '').slice(0, 10),
+        actualDueDate: (milestoneDoc.actualDueDate || '').slice(0, 10),
+        components: milestoneDoc.components || [],
+        assignedTo: milestoneDoc.assignedTo || []
       });
     } catch (err) {
       console.error('Failed to load data:', err);
@@ -176,6 +180,7 @@ export default function EditMilestonePage() {
           dueDate: formData.dueDate || null,
           actualDueDate: formData.actualDueDate || null,
           components: formData.components || [],
+          assignedTo: formData.assignedTo,
           updatedBy: user.authUser.$id,
         }),
       });
@@ -367,6 +372,8 @@ export default function EditMilestonePage() {
                 </Form.Group>
               </Col>
             </Row>
+
+            <PeopleChecklist projectId={params.id} value={formData.assignedTo} onChange={(assignedTo) => setFormData(prev => ({ ...prev, assignedTo }))} disabled={submitting} />
 
             <Form.Group className="mb-3">
               <Form.Label>Actual Due Date</Form.Label>

@@ -27,12 +27,14 @@ const PANNABLE = [
   [UGANDA_BOUNDS[1][0] + PAN_MARGIN, UGANDA_BOUNDS[1][1] + PAN_MARGIN],
 ];
 
+// crossOrigin: lets the map pictures be included in the PDF download.
 export function BaseLayers() {
   return (
     <LayersControl position="topright">
       <LayersControl.BaseLayer checked name="Satellite">
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+          crossOrigin="anonymous"
           attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics"
           maxNativeZoom={18}
           maxZoom={20}
@@ -41,6 +43,7 @@ export function BaseLayers() {
       <LayersControl.BaseLayer name="Street map">
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          crossOrigin="anonymous"
           attribution="&copy; OpenStreetMap contributors"
           maxNativeZoom={19}
           maxZoom={20}
@@ -49,6 +52,7 @@ export function BaseLayers() {
       <LayersControl.Overlay checked name="Place names & borders">
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+          crossOrigin="anonymous"
           attribution="Labels &copy; Esri; border &copy; geoBoundaries/OSM"
           maxNativeZoom={18}
           maxZoom={20}

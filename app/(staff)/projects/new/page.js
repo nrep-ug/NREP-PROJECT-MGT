@@ -3,9 +3,10 @@
 import { authenticatedFetch } from '@/lib/apiClient';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Form, Button, Row, Col, Alert } from 'react-bootstrap';
+import { Form, Button, Row, Col, Alert } from 'react-bootstrap';
 import { useAuth } from '@/hooks/useAuth';
 import AppLayout from '@/components/AppLayout';
+import { FormActions, FormHeader, FormSectionTitle, projectFormStyles } from '@/components/project/ProjectForm';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -153,71 +154,17 @@ export default function NewProjectPage() {
     <AppLayout user={user}>
       <Toast toast={toast} onClose={hideToast} />
 
-      <div className="mb-4">
-        <Button
-          variant="link"
-          onClick={() => router.push('/projects')}
-          className="p-0 mb-3 text-decoration-none"
-          style={{ color: '#357C9D', fontWeight: '500' }}
-        >
-          <i className="bi bi-arrow-left me-2"></i>
-          Back to Projects
-        </Button>
+      <FormHeader icon="bi-folder-plus" title="Create New Project" subtitle="Fill in the details to create a new project" backLabel="Back to Projects" onBack={() => router.push('/projects')} />
 
-        {/* Hero Header Card */}
-        <Card className="border-0 shadow-sm" style={{ background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)' }}>
-          <Card.Body className="text-white p-4">
-            <div className="d-flex justify-content-between align-items-center">
-              <div className="d-flex align-items-center">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    background: 'rgba(255, 255, 255, 0.2)',
-                    backdropFilter: 'blur(10px)'
-                  }}
-                >
-                  <i className="bi bi-folder-plus" style={{ fontSize: '1.75rem' }}></i>
-                </div>
-                <div>
-                  <h2 className="mb-1 fw-bold">Create New Project</h2>
-                  <p className="mb-0 opacity-90">Fill in the details to create a new project</p>
-                </div>
-              </div>
-              <div className="opacity-15" style={{ fontSize: '5rem', marginTop: '-1rem', marginRight: '-1rem' }}>
-                <i className="bi bi-folder-fill"></i>
-              </div>
-            </div>
-          </Card.Body>
-        </Card>
-      </div>
-
-      <Card className="border-0 shadow-sm rounded-4">
-        <Card.Body className="p-4">
+      <div className={projectFormStyles.card}>
           <Form onSubmit={handleSubmit}>
             {/* Basic Information Section */}
-            <div className="d-flex align-items-center mb-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #357C9D 0%, #1d4ed8 100%)',
-                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-                }}
-              >
-                <i className="bi bi-info-circle-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#357C9D', letterSpacing: '0.5px' }}>
-                Basic Information
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-info-circle-fill">Basic Information</FormSectionTitle>
 
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Project Code <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
@@ -228,8 +175,6 @@ export default function NewProjectPage() {
                     placeholder="e.g., PROJ-2025-001"
                     required
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                   <Form.Text className="text-muted small">
                     Unique identifier for the project
@@ -239,7 +184,7 @@ export default function NewProjectPage() {
 
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Project Name <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
@@ -250,50 +195,31 @@ export default function NewProjectPage() {
                     placeholder="e.g., Website Redesign"
                     required
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
             </Row>
 
             <Form.Group className="mb-4">
-              <Form.Label className="small fw-medium">Description</Form.Label>
+              <Form.Label>Description</Form.Label>
               <Form.Control
                 as="textarea"
-                rows={4}
+                rows={7}
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
                 placeholder="Enter project description..."
                 disabled={submitting}
-                className="bg-light border-0"
-                style={{ padding: '0.75rem', borderRadius: '8px' }}
               />
             </Form.Group>
 
             {/* Client & Status Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #2E9ECC 0%, #0f9488 100%)',
-                  boxShadow: '0 2px 8px rgba(46, 158, 204, 0.3)'
-                }}
-              >
-                <i className="bi bi-people-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#2E9ECC', letterSpacing: '0.5px' }}>
-                Client & Status
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-people-fill">Client &amp; Status</FormSectionTitle>
 
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Client <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Select
@@ -302,8 +228,6 @@ export default function NewProjectPage() {
                     onChange={handleChange}
                     required
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   >
                     <option value="">Select a client...</option>
                     {clients.map((client) => (
@@ -317,14 +241,12 @@ export default function NewProjectPage() {
 
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">Status</Form.Label>
+                  <Form.Label>Status</Form.Label>
                   <Form.Select
                     name="status"
                     value={formData.status}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   >
                     <option value="planned">Planned</option>
                     <option value="active">Active</option>
@@ -337,28 +259,13 @@ export default function NewProjectPage() {
             </Row>
 
             {/* Timeline & Budget Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                  boxShadow: '0 2px 8px rgba(245, 158, 11, 0.3)'
-                }}
-              >
-                <i className="bi bi-calendar-check-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#f59e0b', letterSpacing: '0.5px' }}>
-                Timeline & Budget
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-calendar-check-fill">Timeline &amp; Budget</FormSectionTitle>
 
             <Row>
               <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-calendar-event me-2" style={{ color: '#357C9D' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-calendar-event me-2"></i>
                     Start Date
                   </Form.Label>
                   <Form.Control
@@ -367,16 +274,14 @@ export default function NewProjectPage() {
                     value={formData.startDate}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
 
               <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-calendar-check me-2" style={{ color: '#2E9ECC' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-calendar-check me-2"></i>
                     End Date
                   </Form.Label>
                   <Form.Control
@@ -385,16 +290,14 @@ export default function NewProjectPage() {
                     value={formData.endDate}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
 
               <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-cash-stack me-2" style={{ color: '#f59e0b' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-cash-stack me-2"></i>
                     Budget
                   </Form.Label>
                   <Row className="g-2">
@@ -408,8 +311,6 @@ export default function NewProjectPage() {
                         min="0"
                         step="0.01"
                         disabled={submitting}
-                        className="bg-light border-0"
-                        style={{ padding: '0.75rem', borderRadius: '8px' }}
                       />
                     </Col>
                     <Col xs={5}>
@@ -418,8 +319,6 @@ export default function NewProjectPage() {
                         value={formData.budgetCurrency}
                         onChange={handleChange}
                         disabled={submitting}
-                        className="bg-light border-0"
-                        style={{ padding: '0.75rem', borderRadius: '8px' }}
                       >
                         <option value="USD">USD ($)</option>
                         <option value="GBP">GBP (£)</option>
@@ -433,27 +332,12 @@ export default function NewProjectPage() {
             </Row>
 
             {/* Project Components Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-                  boxShadow: '0 2px 8px rgba(139, 92, 246, 0.3)'
-                }}
-              >
-                <i className="bi bi-boxes text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#8b5cf6', letterSpacing: '0.5px' }}>
-                Project Components (Optional)
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-boxes">Project Components (Optional)</FormSectionTitle>
 
             {components.length > 0 && (
               <div className="mb-3">
                 {components.map((component, index) => (
-                  <div key={index} className="mb-3 p-3 bg-light rounded-3 border" style={{ borderColor: '#e5e7eb' }}>
+                  <div key={index} className={projectFormStyles.repeatCard}>
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <span className="small fw-semibold text-muted">Component #{index + 1}</span>
                       <Button
@@ -471,29 +355,25 @@ export default function NewProjectPage() {
                     <Row>
                       <Col md={4}>
                         <Form.Group className="mb-2">
-                          <Form.Label className="small fw-medium">Name</Form.Label>
+                          <Form.Label>Name</Form.Label>
                           <Form.Control
                             type="text"
                             value={component.name}
                             onChange={(e) => handleComponentChange(index, 'name', e.target.value)}
                             placeholder="e.g., Backend API"
                             disabled={submitting}
-                            className="bg-white border-0"
-                            style={{ padding: '0.75rem', borderRadius: '8px' }}
                           />
                         </Form.Group>
                       </Col>
                       <Col md={8}>
                         <Form.Group className="mb-2">
-                          <Form.Label className="small fw-medium">Description</Form.Label>
+                          <Form.Label>Description</Form.Label>
                           <Form.Control
                             type="text"
                             value={component.description}
                             onChange={(e) => handleComponentChange(index, 'description', e.target.value)}
                             placeholder="Component description..."
                             disabled={submitting}
-                            className="bg-white border-0"
-                            style={{ padding: '0.75rem', borderRadius: '8px' }}
                           />
                         </Form.Group>
                       </Col>
@@ -503,84 +383,13 @@ export default function NewProjectPage() {
               </div>
             )}
 
-            <Button
-              variant="outline-secondary"
-              onClick={addComponent}
-              disabled={submitting}
-              className="mb-4 border-2"
-              style={{
-                borderStyle: 'dashed',
-                borderColor: '#8b5cf6',
-                color: '#8b5cf6',
-                borderRadius: '8px',
-                padding: '0.75rem 1.5rem',
-                fontWeight: '500',
-                transition: 'all 0.2s ease'
-              }}
-              onMouseEnter={(e) => {
-                if (!submitting) {
-                  e.currentTarget.style.background = 'rgba(139, 92, 246, 0.1)';
-                }
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent';
-              }}
-            >
-              <i className="bi bi-plus-circle me-2"></i>
-              Add Component
-            </Button>
+            <button type="button" className={projectFormStyles.dashed} onClick={addComponent} disabled={submitting}>
+              <i className="bi bi-plus-circle" aria-hidden="true" />Add Component
+            </button>
 
-            <div className="d-flex justify-content-between align-items-center mt-5 pt-4 border-top">
-              <Button
-                variant="link"
-                className="text-muted text-decoration-none"
-                onClick={() => router.push('/projects')}
-                disabled={submitting}
-                style={{ fontWeight: '500' }}
-              >
-                <i className="bi bi-arrow-left me-2"></i>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-3 fw-semibold position-relative overflow-hidden border-0"
-                style={{
-                  background: 'linear-gradient(135deg, #357C9D 0%, #1d4ed8 100%)',
-                  color: 'white',
-                  borderRadius: '10px',
-                  boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)',
-                  fontSize: '1rem',
-                  transition: 'all 0.3s ease',
-                  transform: 'translateY(0)'
-                }}
-                onMouseEnter={(e) => {
-                  if (!submitting) {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(37, 99, 235, 0.5)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 4px 15px rgba(37, 99, 235, 0.4)';
-                }}
-              >
-                {submitting ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Creating Project...
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-folder-plus me-2"></i>
-                    Create Project
-                  </>
-                )}
-              </Button>
-            </div>
+            <FormActions onCancel={() => router.push('/projects')} submitting={submitting} submitLabel="Create Project" submittingLabel="Creating project…" submitIcon="bi-folder-plus" />
           </Form>
-        </Card.Body>
-      </Card>
+      </div>
     </AppLayout>
   );
 }

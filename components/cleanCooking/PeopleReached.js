@@ -14,9 +14,12 @@ import dynamic from 'next/dynamic';
 import { Button, Form } from 'react-bootstrap';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCleanCookingParticipants } from '@/hooks/useCleanCooking';
-import { EXHIBITION_FACTOR, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, summarizeParticipantLog, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { inPeriod } from '@/lib/cleanCooking/period';
 import MetricCard from '@/components/ui/MetricCard';
+import { stackTotal } from '@/components/ui/stackTotal';
 import SectionCard from '@/components/ui/SectionCard';
+import EmptyState from '@/components/ui/EmptyState';
 import { CollapseToggle, useCollapse } from '@/components/ui/Collapsible';
 import styles from './CleanCooking.module.css';
 
@@ -116,11 +119,13 @@ function SizeTooltip({ active, payload, label }) {
 function SexBars({ data, category, vertical }) {
   const legend = <Legend verticalAlign="top" align="left" iconType="square" wrapperStyle={{ fontSize: 13, paddingBottom: 8 }} />;
   const anyNotRecorded = data.some((r) => r.sexNotRecorded > 0);
+  const keys = ['female', 'male', 'sexNotRecorded'];
+  const total = (key) => <LabelList valueAccessor={stackTotal(keys, key, 'people')} position={vertical ? 'right' : 'top'} style={{ fontSize: 11, fill: '#17262D', fontWeight: 600 }} />;
   const bars = [
-    <Bar key="f" dataKey="female" name="Women" stackId="s" fill={WOMEN} maxBarSize={vertical ? 22 : 40} />,
-    <Bar key="m" dataKey="male" name="Men" stackId="s" fill={MEN} maxBarSize={vertical ? 22 : 40} />,
-    <Bar key="n" dataKey="sexNotRecorded" name="Not recorded" stackId="s" fill={GREY} maxBarSize={vertical ? 22 : 40} legendType={anyNotRecorded ? 'square' : 'none'}>
-      <LabelList dataKey="people" position={vertical ? 'right' : 'top'} formatter={fmt} style={{ fontSize: 11, fill: '#17262D', fontWeight: 600 }} />
+    <Bar key="f" dataKey="female" name="Women" stackId="s" isAnimationActive={false} fill={WOMEN} maxBarSize={vertical ? 22 : 40}>{total('female')}</Bar>,
+    <Bar key="m" dataKey="male" name="Men" stackId="s" isAnimationActive={false} fill={MEN} maxBarSize={vertical ? 22 : 40}>{total('male')}</Bar>,
+    <Bar key="n" dataKey="sexNotRecorded" name="Not recorded" stackId="s" isAnimationActive={false} fill={GREY} maxBarSize={vertical ? 22 : 40} legendType={anyNotRecorded ? 'square' : 'none'}>
+      {total('sexNotRecorded')}
     </Bar>,
   ];
   return vertical ? (
@@ -144,19 +149,20 @@ function SexBars({ data, category, vertical }) {
   );
 }
 
-export default function PeopleReached({ projectId, onNavigate }) {
+export default function PeopleReached({ projectId, period, onNavigate }) {
   const { data } = useCleanCookingParticipants(projectId);
   const [source, setSource] = useState('nrep');
+  const events = useMemo(() => (data?.events || []).filter((e) => inPeriod(e.activityDate, period)), [data, period]);
+  const log = useMemo(() => summarizeParticipantLog(events), [events]);
   const s = useMemo(() => {
     // Every view uses the numbers actually recorded, except "Exhibitions
     // (estimates)", which shows NREP exhibitions alone, scaled by the formula.
-    const all = data?.events || [];
-    if (source === 'exhibitions') return summarizeParticipants(all.filter((e) => e.source !== 'third_party' && e.isExhibition), { estimates: true });
-    return summarizeParticipants(all.filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party')));
-  }, [data, source]);
+    if (source === 'exhibitions') return summarizeParticipants(events.filter((e) => e.source !== 'third_party' && e.isExhibition), { estimates: true });
+    return summarizeParticipants(events.filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party')));
+  }, [events, source]);
   if (!data || data.notDeployed || !data.events.length) return null;
 
-  const { nrep, thirdParty: tp } = data.summary;
+  const { nrep, thirdParty: tp } = log;
   const shown = SOURCES.find((o) => o.value === source);
   const districts = s.byDistrict.slice(0, 15);
   const months = s.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
@@ -180,13 +186,16 @@ export default function PeopleReached({ projectId, onNavigate }) {
       action={(
         <div className="d-flex flex-wrap gap-2 justify-content-end">
           <Form.Select size="sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Events shown" style={{ width: 'auto' }}>
-            {SOURCES.filter((o) => o.value !== 'exhibitions' || nrep.exhibitions?.events).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {SOURCES.filter((o) => o.value !== 'exhibitions' || data.summary.nrep.exhibitions?.events).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Form.Select>
           <Button size="sm" className={`${styles.secondaryButton} no-print`} onClick={() => onNavigate('participants')}>Participant log</Button>
         </div>
       )}
       className="mb-3"
     >
+      {s.events === 0 ? (
+        <EmptyState icon="bi-calendar-x" title={`No ${shown.noun} in ${period ? period.label : 'the log'}`} text="Choose another period, or other events from the list above." />
+      ) : (<>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3"><MetricCard tone="teal" label="People reached" value={source === 'exhibitions' ? `≈ ${fmt(s.total)}` : fmt(s.total)} hint={reachedHint} icon="bi-people" /></div>
         <div className="col-sm-6 col-xl-3"><MetricCard tone="blue" label="Women" value={pct(s.sex.female, s.sex.female + s.sex.male)} hint={`${fmt(s.sex.female)} women · ${fmt(s.sex.male)} men`} icon="bi-gender-female" /></div>
@@ -197,7 +206,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
       </div>
 
       <div className={styles.panelGrid}>
-        <ChartPanel id="map" title="Districts reached" note="Shaded by people reached. Hover a district for its figures.">
+        <ChartPanel id="map" title="Districts reached" note={<>Shaded by people reached.<span className="no-print"> Hover a district for its figures.</span></>}>
           <ReachMap rows={s.byDistrict} />
         </ChartPanel>
 
@@ -233,7 +242,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
                 <YAxis allowDecimals={false} tick={AXIS} axisLine={false} tickLine={false} width={32} />
                 <Tooltip content={<SizeTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-                <Bar dataKey="events" fill={PRIMARY} radius={[4, 4, 0, 0]}>
+                <Bar dataKey="events" fill={PRIMARY} radius={[4, 4, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey="events" position="top" style={{ fontSize: 11, fill: '#17262D', fontWeight: 600 }} />
                 </Bar>
               </BarChart>
@@ -246,7 +255,18 @@ export default function PeopleReached({ projectId, onNavigate }) {
             <ResponsiveContainer><SexBars data={months} category="label" /></ResponsiveContainer>
           </div>
         </ChartPanel>
+
+        {s.byDistrict.length > districts.length && (
+          <div className={`export-only ${styles.chartPanelWide}`}>
+            <ChartPanel id="all-districts" title={`All ${s.byDistrict.length} districts`} note="People reached at recorded events.">
+              <div className="small" style={{ columnCount: 4, columnGap: 24 }}>
+                {s.byDistrict.map((d) => <div key={d.district} className="d-flex justify-content-between border-bottom py-1"><span>{d.district}</span><strong>{fmt(d.people)}</strong></div>)}
+              </div>
+            </ChartPanel>
+          </div>
+        )}
       </div>
+      </>)}
     </SectionCard>
   );
 }

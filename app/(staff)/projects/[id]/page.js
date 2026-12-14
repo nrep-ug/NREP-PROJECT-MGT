@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button } from 'react-bootstrap';
 import { useAuth } from '@/hooks/useAuth';
-import { useProject, useProjectMembers } from '@/hooks/useProjects';
+import { useProject, useProjectBudgets, useProjectMembers } from '@/hooks/useProjects';
 import { formatDate } from '@/lib/date';
 import AppLayout from '@/components/AppLayout';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -20,6 +20,8 @@ import ProjectComponents from '@/components/project/ProjectComponents';
 import ProjectRolesSettings from '@/components/project/ProjectRolesSettings';
 import ProjectFinanceSummary from '@/components/project/ProjectFinanceSummary';
 import CleanCookingTab from '@/components/cleanCooking/CleanCookingTab';
+import LogframeTab from '@/components/logframe/LogframeTab';
+import { canOpenFinance } from '@/lib/budgetAccess';
 import { useCleanCookingStatus } from '@/hooks/useCleanCooking';
 import styles from '@/components/project/ProjectViews.module.css';
 
@@ -36,6 +38,7 @@ function getCurrencySymbol(currency) {
 const TAB_DEFS = [
   { key: 'overview', label: 'Overview', icon: 'bi-info-circle' },
   { key: 'milestones', label: 'Activities', icon: 'bi-flag' },
+  { key: 'logframe', label: 'Logframe', icon: 'bi-diagram-3' },
   { key: 'components', label: 'Components', icon: 'bi-boxes' },
   { key: 'tasks', label: 'Tasks', icon: 'bi-list-task' },
   { key: 'team', label: 'Team', icon: 'bi-people' },
@@ -64,11 +67,10 @@ function ProjectDetailContent() {
   const canModifyProject = user?.isAdmin || currentUserProjectRoles.some((r) => ['manager', 'owner', 'lead'].includes(r));
   const isProjectMember = user?.isAdmin || (currentUserMember && !currentUserProjectRoles.every((r) => r === 'client_rep'));
   const canManageTeam = user?.isAdmin || currentUserProjectRoles.some((r) => ['manager', 'owner'].includes(r));
-  const canViewFinance = Boolean(
-    user?.isFinance || user?.isManager || user?.isAdmin ||
-    currentUserProjectRoles.some((role) => ['owner', 'manager'].includes(role))
-  );
+  const canViewFinance = canOpenFinance(user, currentUserProjectRoles);
   const isProjectHead = currentUserProjectRoles.some((role) => ['owner', 'manager'].includes(role));
+  const { data: budgets = {} } = useProjectBudgets(user);
+  const total = budgets[params.id];
   const { data: cleanCookingStatus } = useCleanCookingStatus(params.id);
   // Visible when the module is enabled and the caller may read it; admins also
   // see it on other projects so they can enable it from the tab.
@@ -209,13 +211,13 @@ function ProjectDetailContent() {
                   </div>
                 </div>
               )}
-              {typeof project.budgetAmount === 'number' && (
+              {typeof total === 'number' && (
                 <div className={styles.factCard}>
                   <span className={styles.factIcon}><i className="bi bi-cash-stack" /></span>
                   <div className={styles.factBody}>
                     <span className={styles.factLabel}>Approved budget</span>
                     <span className={`${styles.factValue} ${styles.factValueLarge}`}>
-                      {getCurrencySymbol(project.budgetCurrency || 'USD')}{project.budgetAmount.toLocaleString()}
+                      {getCurrencySymbol(project.budgetCurrency || 'USD')}{total.toLocaleString()}
                       <small className={styles.factCurrency}>{project.budgetCurrency || 'USD'}</small>
                     </span>
                     {canViewFinance ? (
@@ -254,6 +256,7 @@ function ProjectDetailContent() {
         )}
         {activeTab === 'tasks' && <ProjectTasks project={project} user={user} showToast={showToast} canModify={canModifyProject} />}
         {activeTab === 'milestones' && <ProjectMilestones project={project} user={user} showToast={showToast} canModify={canModifyProject} />}
+        {activeTab === 'logframe' && <LogframeTab project={project} showToast={showToast} />}
         {activeTab === 'documents' && <ProjectDocumentsNew project={project} user={user} showToast={showToast} canManage={canModifyProject} canUpload={isProjectMember} />}
         {activeTab === 'finance' && canViewFinance && <ProjectFinanceSummary project={project} />}
         {activeTab === 'clean-cooking' && canViewCleanCooking && <CleanCookingTab project={project} user={user} showToast={showToast} />}

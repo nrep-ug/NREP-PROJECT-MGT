@@ -55,6 +55,14 @@
 .subnavActive,
 .subnavActive:hover { background: var(--cc-primary, #054653); border-color: var(--cc-primary, #054653); color: #fff; box-shadow: 0 6px 14px rgba(5, 70, 83, 0.22); }
 
+/* Period choice, level with "Collapse all". */
+.periodBar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.periodLabel { color: var(--cc-primary, #054653); font-size: 0.84rem; font-weight: 700; white-space: nowrap; }
+.periodSelect { width: auto !important; min-width: 180px; border-color: var(--cc-secondary, #14B8A6) !important; font-weight: 600 !important; }
+.topBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+/* Old numbers fade while the new period loads. */
+.refreshing { opacity: 0.45; transition: opacity 0.15s; }
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

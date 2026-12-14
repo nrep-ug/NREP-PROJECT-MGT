@@ -153,3 +153,31 @@ test('exhibition reach: counted × 0.8 × days, both ends included; 1 day withou
   assert.equal(peopleReached({ ...expo, exhibitionDays: 7 }), 14000);
   assert.equal(peopleReached({ isExhibition: true, total: 10, startDate: '2025-10-20', endDate: '2025-10-20' }), 8);
 });
+
+test('participant log rights: team members add and change their own; owners and managers more', () => {
+  const { participantRights } = require('../lib/cleanCooking/participantDomain');
+  const nobody = { humanitarian: [], development: [] };
+  const mine = { context: 'development', createdBy: 'me' };
+  const theirs = { context: 'development', createdBy: 'someone' };
+  const rights = (access, owners = nobody) => participantRights({ access, owners, accountId: 'me' });
+
+  const member = rights({ canContribute: true });
+  assert.equal(member.canAdd('development'), true);
+  assert.equal(member.canEdit(mine), true);
+  assert.equal(member.canEdit(theirs), false);
+
+  const viewer = rights({ canContribute: false });
+  assert.equal(viewer.canAdd('development'), false);
+  assert.equal(viewer.canEdit(mine), false);
+
+  assert.equal(rights({ canContribute: true, canWrite: true }).canEdit(theirs), true);
+
+  // Once data owners are named, only they (and managers) touch those records.
+  const named = { humanitarian: [], development: ['someone'] };
+  const lead = rights({ canContribute: true, canWrite: true }, named);
+  assert.equal(lead.canAdd('development'), false);
+  assert.equal(lead.canEdit(mine), false);
+  assert.equal(lead.canAdd('humanitarian'), true);
+  assert.equal(rights({ canContribute: true }, { ...named, development: ['me'] }).canEdit(theirs), true);
+  assert.equal(rights({ canContribute: true, canManage: true }, named).canEdit(theirs), true);
+});
