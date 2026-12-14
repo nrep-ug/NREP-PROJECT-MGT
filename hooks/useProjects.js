@@ -62,6 +62,20 @@ export function useProject(projectId) {
     });
 }
 
+/** { projectId: approved total } for the projects whose money the signed-in person may see. */
+export function useProjectBudgets(user) {
+    return useQuery({
+        queryKey: ['project-budgets', user?.authUser?.$id],
+        queryFn: async () => {
+            const response = await authenticatedFetch('/api/project-budgets');
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Budgets could not be loaded.');
+            return data.budgets;
+        },
+        enabled: !!user,
+    });
+}
+
 // --- Sub-resources ---
 
 export function useProjectTasks(projectId, filters = []) {
@@ -94,7 +108,8 @@ export function useProjectMilestones(projectId) {
                 COLLECTIONS.MILESTONES,
                 [
                     Query.equal('projectId', projectId),
-                    Query.orderAsc('dueDate')
+                    Query.orderAsc('dueDate'),
+                    Query.limit(500)
                 ]
             );
             return response.documents;

@@ -4,10 +4,11 @@ import { authenticatedFetch } from '@/lib/apiClient';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, Form, Button, Row, Col, Alert } from 'react-bootstrap';
+import { Form, Row, Col, Alert } from 'react-bootstrap';
 import { useAuth } from '@/hooks/useAuth';
-import { projectKeys, useProject } from '@/hooks/useProjects';
+import { projectKeys, useProject, useProjectBudgets } from '@/hooks/useProjects';
 import AppLayout from '@/components/AppLayout';
+import { FormActions, FormHeader, FormSectionTitle, projectFormStyles } from '@/components/project/ProjectForm';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -36,18 +37,26 @@ export default function EditProjectPage() {
   // Populate form once project data is loaded
   useEffect(() => {
     if (project) {
-      setFormData({
+      setFormData((prev) => ({
+        ...prev,
         name: project.name || '',
         description: project.description || '',
         clientId: project.clientId || '',
         startDate: project.startDate ? project.startDate.split('T')[0] : '',
         endDate: project.endDate ? project.endDate.split('T')[0] : '',
-        budgetAmount: project.budgetAmount || '',
         budgetCurrency: project.budgetCurrency || 'USD',
         status: project.status || 'planned'
-      });
+      }));
     }
   }, [project]);
+
+  // The total comes from a private table, only for people who may see it.
+  const { data: budgets } = useProjectBudgets(user);
+  const total = budgets?.[params.id];
+  const canSetBudget = total !== undefined;
+  useEffect(() => {
+    if (total !== undefined) setFormData((prev) => ({ ...prev, budgetAmount: total || '' }));
+  }, [total]);
 
   // Load clients for the dropdown
   useEffect(() => {
@@ -101,7 +110,7 @@ export default function EditProjectPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
-          budgetAmount: parseFloat(formData.budgetAmount) || 0,
+          budgetAmount: canSetBudget ? parseFloat(formData.budgetAmount) || 0 : undefined,
           requesterId: user.authUser.$id
         })
       });
@@ -115,6 +124,7 @@ export default function EditProjectPage() {
       showToast('Project updated successfully!', 'success');
       queryClient.setQueryData(projectKeys.detail(params.id), data.project);
       queryClient.invalidateQueries({ queryKey: projectKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['project-budgets'] });
 
       // Navigate back to the project detail page
       setTimeout(() => {
@@ -155,15 +165,9 @@ export default function EditProjectPage() {
           <i className="bi bi-shield-lock me-2"></i>
           <strong>Access Denied.</strong> Only administrators and the project creator can edit this project.
         </Alert>
-        <Button
-          variant="link"
-          onClick={() => router.push(`/projects/${params.id}`)}
-          className="p-0 text-decoration-none"
-          style={{ color: '#357C9D', fontWeight: '500' }}
-        >
-          <i className="bi bi-arrow-left me-2"></i>
-          Back to Project
-        </Button>
+        <button type="button" className={projectFormStyles.secondary} onClick={() => router.push(`/projects/${params.id}`)}>
+          <i className="bi bi-arrow-left" aria-hidden="true" />Back to Project
+        </button>
       </AppLayout>
     );
   }
@@ -172,81 +176,23 @@ export default function EditProjectPage() {
     <AppLayout user={user}>
       <Toast toast={toast} onClose={hideToast} />
 
-      <div className="mb-4">
-        <Button
-          variant="link"
-          onClick={() => router.push(`/projects/${params.id}`)}
-          className="p-0 mb-3 text-decoration-none"
-          style={{ color: '#357C9D', fontWeight: '500' }}
-        >
-          <i className="bi bi-arrow-left me-2"></i>
-          Back to Project
-        </Button>
+      <FormHeader icon="bi-pencil-square" title="Edit Project" code={project.code} subtitle={project.name} backLabel="Back to Project" onBack={() => router.push(`/projects/${params.id}`)} />
 
-        {/* Hero Header Card */}
-        <Card className="border-0 shadow-sm" style={{ background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)' }}>
-          <Card.Body className="text-white p-4">
-            <div className="d-flex justify-content-between align-items-center">
-              <div className="d-flex align-items-center">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    background: 'rgba(255, 255, 255, 0.2)',
-                    backdropFilter: 'blur(10px)'
-                  }}
-                >
-                  <i className="bi bi-pencil-square" style={{ fontSize: '1.75rem' }}></i>
-                </div>
-                <div>
-                  <h2 className="mb-1 fw-bold">Edit Project</h2>
-                  <p className="mb-0 opacity-90">
-                    Editing <strong>{project.code}</strong> — {project.name}
-                  </p>
-                </div>
-              </div>
-              <div className="opacity-15" style={{ fontSize: '5rem', marginTop: '-1rem', marginRight: '-1rem' }}>
-                <i className="bi bi-pencil-fill"></i>
-              </div>
-            </div>
-          </Card.Body>
-        </Card>
-      </div>
-
-      <Card className="border-0 shadow-sm rounded-4">
-        <Card.Body className="p-4">
+      <div className={projectFormStyles.card}>
           <Form onSubmit={handleSubmit}>
             {/* Basic Information Section */}
-            <div className="d-flex align-items-center mb-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #357C9D 0%, #1d4ed8 100%)',
-                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
-                }}
-              >
-                <i className="bi bi-info-circle-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#357C9D', letterSpacing: '0.5px' }}>
-                Basic Information
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-info-circle-fill">Basic Information</FormSectionTitle>
 
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Project Code
                   </Form.Label>
                   <Form.Control
                     type="text"
                     value={project.code}
                     disabled
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px', opacity: 0.7 }}
                   />
                   <Form.Text className="text-muted small">
                     Project code cannot be changed
@@ -256,7 +202,7 @@ export default function EditProjectPage() {
 
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Project Name <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Control
@@ -267,50 +213,31 @@ export default function EditProjectPage() {
                     placeholder="e.g., Website Redesign"
                     required
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
             </Row>
 
             <Form.Group className="mb-4">
-              <Form.Label className="small fw-medium">Description</Form.Label>
+              <Form.Label>Description</Form.Label>
               <Form.Control
                 as="textarea"
-                rows={4}
+                rows={7}
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
                 placeholder="Enter project description..."
                 disabled={submitting}
-                className="bg-light border-0"
-                style={{ padding: '0.75rem', borderRadius: '8px' }}
               />
             </Form.Group>
 
             {/* Client & Status Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #2E9ECC 0%, #0f9488 100%)',
-                  boxShadow: '0 2px 8px rgba(46, 158, 204, 0.3)'
-                }}
-              >
-                <i className="bi bi-people-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#2E9ECC', letterSpacing: '0.5px' }}>
-                Client & Status
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-people-fill">Client &amp; Status</FormSectionTitle>
 
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
+                  <Form.Label>
                     Client <span className="text-danger">*</span>
                   </Form.Label>
                   <Form.Select
@@ -319,8 +246,6 @@ export default function EditProjectPage() {
                     onChange={handleChange}
                     required
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   >
                     <option value="">Select a client...</option>
                     {clients.map((client) => (
@@ -334,14 +259,12 @@ export default function EditProjectPage() {
 
               <Col md={6}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">Status</Form.Label>
+                  <Form.Label>Status</Form.Label>
                   <Form.Select
                     name="status"
                     value={formData.status}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   >
                     <option value="planned">Planned</option>
                     <option value="active">Active</option>
@@ -354,28 +277,13 @@ export default function EditProjectPage() {
             </Row>
 
             {/* Timeline & Budget Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                  boxShadow: '0 2px 8px rgba(245, 158, 11, 0.3)'
-                }}
-              >
-                <i className="bi bi-calendar-check-fill text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#f59e0b', letterSpacing: '0.5px' }}>
-                Timeline & Budget
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-calendar-check-fill">Timeline &amp; Budget</FormSectionTitle>
 
             <Row>
               <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-calendar-event me-2" style={{ color: '#357C9D' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-calendar-event me-2"></i>
                     Start Date
                   </Form.Label>
                   <Form.Control
@@ -384,16 +292,14 @@ export default function EditProjectPage() {
                     value={formData.startDate}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
 
               <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-calendar-check me-2" style={{ color: '#2E9ECC' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-calendar-check me-2"></i>
                     End Date
                   </Form.Label>
                   <Form.Control
@@ -402,16 +308,14 @@ export default function EditProjectPage() {
                     value={formData.endDate}
                     onChange={handleChange}
                     disabled={submitting}
-                    className="bg-light border-0"
-                    style={{ padding: '0.75rem', borderRadius: '8px' }}
                   />
                 </Form.Group>
               </Col>
 
-              <Col md={4}>
+              {canSetBudget && <Col md={4}>
                 <Form.Group className="mb-3">
-                  <Form.Label className="small fw-medium">
-                    <i className="bi bi-cash-stack me-2" style={{ color: '#f59e0b' }}></i>
+                  <Form.Label>
+                    <i className="bi bi-cash-stack me-2"></i>
                     Budget
                   </Form.Label>
                   <Row className="g-2">
@@ -425,8 +329,6 @@ export default function EditProjectPage() {
                         min="0"
                         step="0.01"
                         disabled={submitting}
-                        className="bg-light border-0"
-                        style={{ padding: '0.75rem', borderRadius: '8px' }}
                       />
                     </Col>
                     <Col xs={5}>
@@ -435,8 +337,6 @@ export default function EditProjectPage() {
                         value={formData.budgetCurrency}
                         onChange={handleChange}
                         disabled={submitting}
-                        className="bg-light border-0"
-                        style={{ padding: '0.75rem', borderRadius: '8px' }}
                       >
                         <option value="USD">USD ($)</option>
                         <option value="GBP">GBP (£)</option>
@@ -446,60 +346,12 @@ export default function EditProjectPage() {
                     </Col>
                   </Row>
                 </Form.Group>
-              </Col>
+              </Col>}
             </Row>
 
-            <div className="d-flex justify-content-between align-items-center mt-5 pt-4 border-top">
-              <Button
-                variant="link"
-                className="text-muted text-decoration-none"
-                onClick={() => router.push(`/projects/${params.id}`)}
-                disabled={submitting}
-                style={{ fontWeight: '500' }}
-              >
-                <i className="bi bi-arrow-left me-2"></i>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-3 fw-semibold position-relative overflow-hidden border-0"
-                style={{
-                  background: 'linear-gradient(135deg, #357C9D 0%, #1d4ed8 100%)',
-                  color: 'white',
-                  borderRadius: '10px',
-                  boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)',
-                  fontSize: '1rem',
-                  transition: 'all 0.3s ease',
-                  transform: 'translateY(0)'
-                }}
-                onMouseEnter={(e) => {
-                  if (!submitting) {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(37, 99, 235, 0.5)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 4px 15px rgba(37, 99, 235, 0.4)';
-                }}
-              >
-                {submitting ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Saving Changes...
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-check-circle me-2"></i>
-                    Save Changes
-                  </>
-                )}
-              </Button>
-            </div>
+            <FormActions onCancel={() => router.push(`/projects/${params.id}`)} submitting={submitting} submitLabel="Save Changes" submittingLabel="Saving changes…" />
           </Form>
-        </Card.Body>
-      </Card>
+      </div>
     </AppLayout>
   );
 }

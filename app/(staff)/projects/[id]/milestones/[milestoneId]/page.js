@@ -11,6 +11,7 @@ import AppLayout from '@/components/AppLayout';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 import { formatDate } from '@/lib/date';
+import { peopleText, usePeopleNames } from '@/components/activity/People';
 import ActivityPeopleReached from '@/components/cleanCooking/ActivityPeopleReached';
 
 export default function MilestoneDetailPage() {
@@ -30,6 +31,8 @@ export default function MilestoneDetailPage() {
       loadData();
     }
   }, [user, params.id, params.milestoneId]);
+
+  const peopleNames = usePeopleNames(params.id);
 
   // Fetch project components
   const { data: projectComponents = [] } = useProjectComponents(params.id);
@@ -107,8 +110,13 @@ export default function MilestoneDetailPage() {
     if (user.isAdmin) return true;
     // Creator can edit
     if (milestone?.createdBy === user.authUser.$id) return true;
-    return false;
+    // So can the people who run the project
+    const membership = project && user.teams?.find((t) => t.teamId === project.projectTeamId);
+    return Boolean(membership?.roles?.some((r) => ['owner', 'manager'].includes(r)));
   };
+
+  // The people responsible can update the status, not the rest.
+  const canUpdateStatus = () => canEdit() || Boolean(milestone?.assignedTo?.includes(user?.authUser?.$id));
 
   const canDelete = () => {
     if (!user || !milestone) return false;
@@ -270,8 +278,12 @@ export default function MilestoneDetailPage() {
             <p className="text-muted mb-0">
               Project: <strong>{project.name}</strong> ({project.code})
             </p>
+            <p className="text-muted mb-0">
+              Responsible: <strong>{peopleText(peopleNames, milestone.assignedTo) || 'nobody yet'}</strong>
+              {milestone.logframeItemId && <> · From the logframe, activity {milestone.activityCode}</>}
+            </p>
           </div>
-          {canEdit() && (
+          {canUpdateStatus() && (
             <div className="d-flex gap-2">
               <Dropdown>
                 <Dropdown.Toggle variant="outline-primary" size="sm">
@@ -309,14 +321,14 @@ export default function MilestoneDetailPage() {
                 </Dropdown.Menu>
               </Dropdown>
 
-              <Button
+              {canEdit() && <Button
                 variant="primary"
                 size="sm"
                 onClick={() => router.push(`/projects/${project.$id}/milestones/${milestone.$id}/edit`)}
               >
                 <i className="bi bi-pencil me-1"></i>
                 Edit
-              </Button>
+              </Button>}
 
               {canDelete() && (
                 <Button

@@ -4,6 +4,7 @@ import { authenticatedFetch } from '@/lib/apiClient';
 import { Card, Row, Col, Badge, ListGroup } from 'react-bootstrap';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { Pill, UserStatusPill, UserTypePill } from '@/components/admin/AdminUI';
 
 /**
  * Reusable User Profile View Component
@@ -66,23 +67,17 @@ export default function UserProfileView({ user, showAdminControls = false }) {
     }
 
     const getStatusBadge = (status) => {
-        const variants = {
-            active: 'success',
-            inactive: 'secondary',
-            invited: 'warning',
-            suspended: 'danger'
-        };
-        return <Badge bg={variants[status] || 'secondary'}>{status}</Badge>;
+        return <UserStatusPill status={status} />;
     };
 
     const getUserTypeBadge = (type) => {
-        return <Badge bg={type === 'client' ? 'info' : 'primary'}>{type}</Badge>;
+        return <UserTypePill type={type} />;
     };
 
     return (
         <div className="user-profile-view">
             {/* Header Card */}
-            <Card className="border-0 shadow-sm mb-4 bg-white">
+            <Card className="mb-4">
                 <Card.Body className="p-4">
                     <Row className="align-items-center">
                         <Col md={2} className="text-center">
@@ -91,7 +86,7 @@ export default function UserProfileView({ user, showAdminControls = false }) {
                                 style={{
                                     width: '100px',
                                     height: '100px',
-                                    background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)',
+                                    background: '#054653',
                                     color: 'white',
                                     fontSize: '2.5rem',
                                     fontWeight: 'bold'
@@ -108,7 +103,7 @@ export default function UserProfileView({ user, showAdminControls = false }) {
                                     <div className="d-flex gap-2">
                                         {getStatusBadge(user.status)}
                                         {getUserTypeBadge(user.userType)}
-                                        {user.isAdmin && <Badge bg="danger">Admin</Badge>}
+                                        {user.isAdmin && <Pill tone="solid">Admin</Pill>}
                                     </div>
                                 </div>
                             </div>
@@ -127,18 +122,18 @@ export default function UserProfileView({ user, showAdminControls = false }) {
                         <Card.Body>
                             <ListGroup variant="flush">
                                 <ListGroup.Item className="px-0 py-3 border-bottom">
-                                    <i className="bi bi-envelope text-primary me-2"></i>
+                                    <i className="bi bi-envelope me-2" style={{ color: '#0F766E' }}></i>
                                     <span className="text-muted small d-block mb-1">Email Address</span>
                                     <span className="fw-medium">{user.email}</span>
                                 </ListGroup.Item>
                                 <ListGroup.Item className="px-0 py-3 border-bottom">
-                                    <i className="bi bi-person-badge text-primary me-2"></i>
+                                    <i className="bi bi-person-badge me-2" style={{ color: '#0F766E' }}></i>
                                     <span className="text-muted small d-block mb-1">Job Title</span>
                                     <span className="fw-medium">{user.title || 'Not Specified'}</span>
                                 </ListGroup.Item>
                                 {user.userType === 'staff' && (
                                     <ListGroup.Item className="px-0 py-3">
-                                        <i className="bi bi-building text-primary me-2"></i>
+                                        <i className="bi bi-building me-2" style={{ color: '#0F766E' }}></i>
                                         <span className="text-muted small d-block mb-1">Department</span>
                                         <span className="fw-medium">{user.department || 'General'}</span>
                                     </ListGroup.Item>
@@ -165,7 +160,7 @@ export default function UserProfileView({ user, showAdminControls = false }) {
                                             </div>
                                             <div>
                                                 {user.role?.map(r => (
-                                                    <Badge key={r} bg="secondary" className="me-1 text-capitalize">{r}</Badge>
+                                                    <span key={r} className="me-1 text-capitalize"><Pill>{r}</Pill></span>
                                                 ))}
                                             </div>
                                         </div>
@@ -204,7 +199,7 @@ export default function UserProfileView({ user, showAdminControls = false }) {
                             </Card.Body>
                         </Card>
                     ) : (
-                        <Card className="border-0 shadow-sm mb-4">
+                        <Card className="mb-4">
                             <Card.Header className="bg-white py-3 border-bottom">
                                 <h5 className="mb-0 fw-bold">Client Access Scope</h5>
                             </Card.Header>

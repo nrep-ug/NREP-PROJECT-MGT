@@ -15,6 +15,7 @@ const STAFF_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
   { href: '/projects', label: 'Projects', icon: 'bi-folder' },
   { href: '/clean-cooking', label: 'Clean Cooking', icon: 'bi-fire' },
+  { href: '/participant-log', label: 'Participant log', icon: 'bi-person-lines-fill' },
   { href: '/clients', label: 'Clients', icon: 'bi-people' },
   { href: '/timesheets', label: 'Timesheets', icon: 'bi-clock-history' },
   { href: '/timesheets/reports', label: 'Timesheet Analytics', icon: 'bi-bar-chart-line' },

@@ -1,0 +1,29 @@
+.tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.tools > input { flex: 1 1 16rem; max-width: 24rem; }
+.bulk { display: flex; gap: 0.5rem; flex: 0 1 24rem; }
+.bulk button { white-space: nowrap; }
+
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.86rem; color: #17262D; }
+.table th, .table td { padding: 0.5rem 0.6rem; border-bottom: 1px solid #DBE7EC; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.table th { background: #054653; color: #fff; font-weight: 700; }
+.table tr[data-on] td { background: #E6F7F5; }
+.table label { cursor: pointer; }
+.tick { width: 2.4rem; }
+.tick input { width: 1rem; height: 1rem; margin-top: 0.2rem; accent-color: #14B8A6; }
+.code { width: 4.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.person { width: 14rem; }
+.date { width: 9.5rem; }
+.role { display: block; margin-top: 0.2rem; color: #52666E; font-size: 0.78rem; }
+
+button.primary, button.primary:hover, button.primary:focus, button.primary:disabled { background: #054653 !important; border-color: #054653 !important; color: #fff !important; }
+button.secondary, button.secondary:hover, button.secondary:focus, button.secondary:disabled { background: #fff !important; border-color: #14B8A6 !important; color: #054653 !important; }
+
+@media (max-width: 767.98px) {
+  .table, .table tbody, .table tr, .table td { display: block; width: auto; }
+  .table thead { display: none; }
+  .table tr { position: relative; padding: 0.5rem 0.5rem 0.75rem 2.4rem; border-bottom: 1px solid #C9D8DC; }
+  .table td { padding: 0.2rem 0; border: 0; }
+  .table tr[data-on] { background: #E6F7F5; }
+  .table .tick { position: absolute; left: 0.6rem; top: 0.5rem; }
+  .table .date { display: inline-block; width: 49%; padding-right: 0.4rem; }
+}

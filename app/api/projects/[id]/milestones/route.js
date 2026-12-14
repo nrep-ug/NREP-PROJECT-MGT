@@ -9,6 +9,8 @@ import { NextResponse } from 'next/server';
 import { COLLECTIONS, adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { verifyProjectAccess, verifyProjectMembership } from '@/lib/authHelpers';
 import { getProjectDocPermissions } from '@/lib/rbac';
+import { cleanAssignees, contributors, explainMissingColumn } from '@/lib/projectActivities';
+import { syncItemStatus } from '@/lib/logframe/service';
 import { authenticateRequest, forbidOtherOrganization, isStaffContext } from '@/lib/routeAuth';
 
 const COL_MILESTONES = COLLECTIONS.MILESTONES;
@@ -30,6 +32,7 @@ export async function POST(request, { params }) {
       dueDate,
       actualDueDate,
       components,
+      assignedTo,
     } = body;
     // The creator is always the authenticated caller.
     const createdBy = context.accountId;
@@ -59,6 +62,8 @@ export async function POST(request, { params }) {
       }
     }
     
+    const people = assignedTo?.length ? { assignedTo: cleanAssignees(assignedTo, await contributors(project)) } : {};
+
     // Generate RBAC permissions
     const permissions = getProjectDocPermissions(project.organizationId, project.projectTeamId);
 
@@ -76,17 +81,19 @@ export async function POST(request, { params }) {
         dueDate: dueDate || null,
         actualDueDate: actualDueDate || null,
         components: components || [],
+        ...people,
         createdBy,
       },
       permissions
     );
 
     return NextResponse.json({ success: true, milestone }, { status: 201 });
-  } catch (error) {
+  } catch (cause) {
+    const error = explainMissingColumn(cause);
     console.error('[API /projects/[id]/milestones POST]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to create milestone' },
-      { status: 500 }
+      { status: error.status || 500 }
     );
   }
 }
@@ -115,7 +122,8 @@ export async function GET(request, { params }) {
       COL_MILESTONES,
       [
         Query.equal('projectId', projectId),
-        Query.orderAsc('startDate')
+        Query.orderAsc('startDate'),
+        Query.limit(500)
       ]
     );
 
@@ -134,7 +142,9 @@ export async function GET(request, { params }) {
 
 /**
  * PUT /api/projects/[id]/milestones
- * Update a milestone. Only allowed for: system admins, project managers, or the creator.
+ * Update a milestone; fields left out stay as they are. Allowed for system
+ * admins, project managers and the creator. The people responsible may change
+ * its status and completion date.
  */
 export async function PUT(request, { params }) {
   try {
@@ -143,16 +153,7 @@ export async function PUT(request, { params }) {
 
     const { id: projectId } = await params;
     const body = await request.json();
-    const {
-      milestoneId,
-      name,
-      description,
-      status,
-      startDate,
-      dueDate,
-      actualDueDate,
-      components,
-    } = body;
+    const { milestoneId } = body;
     // The editor is always the authenticated caller.
     const updatedBy = context.accountId;
 
@@ -179,11 +180,27 @@ export async function PUT(request, { params }) {
       || await verifyProjectAccess(updatedBy, project.projectTeamId, ['owner', 'manager']);
     const isCreator = milestone.createdBy === updatedBy;
 
-    if (!isAdmin && !isProjectManager && !isCreator) {
+    const canEditAll = isAdmin || isProjectManager || isCreator;
+    const isResponsible = (milestone.assignedTo || []).includes(updatedBy);
+
+    if (!canEditAll && !isResponsible) {
       return NextResponse.json(
-        { error: 'Forbidden: Only system admins, project managers, or the creator can update this activity schedule' },
+        { error: 'Forbidden: Only system admins, project managers, the creator or the people responsible can update this activity schedule' },
         { status: 403 }
       );
+    }
+
+    const updates = { updatedBy };
+    const editable = canEditAll
+      ? ['name', 'description', 'status', 'startDate', 'dueDate', 'actualDueDate', 'components']
+      : ['status', 'actualDueDate'];
+    for (const key of editable) {
+      if (body[key] !== undefined) updates[key] = body[key] === '' ? null : body[key];
+    }
+    if (canEditAll && body.assignedTo !== undefined) {
+      const current = milestone.assignedTo || [];
+      const people = cleanAssignees(body.assignedTo, await contributors(project), current);
+      if (people.length || current.length) updates.assignedTo = people;
     }
 
     // Update the milestone
@@ -191,24 +208,17 @@ export async function PUT(request, { params }) {
       DB_ID,
       COL_MILESTONES,
       milestoneId,
-      {
-        name,
-        description: description || null,
-        status,
-        startDate: startDate || null,
-        dueDate: dueDate || null,
-        actualDueDate: actualDueDate || null,
-        components: components || [],
-        updatedBy,
-      }
+      updates
     );
+    if (updates.status && updates.status !== milestone.status) await syncItemStatus(updatedMilestone, updatedBy);
 
     return NextResponse.json({ success: true, milestone: updatedMilestone });
-  } catch (error) {
+  } catch (cause) {
+    const error = explainMissingColumn(cause);
     console.error('[API /projects/[id]/milestones PUT]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to update activity schedule' },
-      { status: 500 }
+      { status: error.status || 500 }
     );
   }
 }

@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Form, Button, Badge, Row, Col, Spinner, Alert } from 'react-bootstrap';
+import { Form, Button, Row, Col, Spinner } from 'react-bootstrap';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { databases, Query, COLLECTIONS, DB_ID } from '@/lib/appwriteClient';
-import AppLayout from '@/components/AppLayout';
+import EmptyState from '@/components/ui/EmptyState';
 import Toast, { useToast } from '@/components/Toast';
 import { authenticatedFetch } from '@/lib/apiClient';
+import {
+  AdminDenied, AdminHeader, AdminLoading, AdminPage, Avatar, CardTitle, Notice, Pill, UserStatusPill, UserTypePill, adminStyles as styles,
+} from '@/components/admin/AdminUI';
 
 export default function EditUserPage() {
   const router = useRouter();
@@ -201,165 +204,63 @@ export default function EditUserPage() {
     }
   };
 
-  const getStatusBadge = (statusValue) => {
-    const variants = {
-      active: 'success',
-      inactive: 'secondary',
-      invited: 'warning',
-      suspended: 'danger'
-    };
-    return variants[statusValue] || 'secondary';
-  };
-
-  const getRoleBadge = (role) => {
-    const variants = {
-      staff: 'primary',
-      client: 'info'
-    };
-    return variants[role] || 'secondary';
-  };
-
-  if (authLoading || loading) {
-    return (
-      <AppLayout user={user}>
-        <div className="text-center py-5">
-          <Spinner animation="border" />
-          <p className="mt-2">Loading user data...</p>
-        </div>
-      </AppLayout>
-    );
-  }
-
-  if (!user?.isAdmin) {
-    return (
-      <AppLayout user={user}>
-        <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5">
-            <i className="bi bi-shield-lock" style={{ fontSize: '3rem', opacity: 0.3 }}></i>
-            <h5 className="mt-3">Access Denied</h5>
-            <p className="text-muted">You need admin privileges to access this page.</p>
-          </Card.Body>
-        </Card>
-      </AppLayout>
-    );
-  }
+  if (authLoading || (user?.isAdmin && loading)) return <AdminLoading user={user} message="Loading user data..." />;
+  if (!user?.isAdmin) return <AdminDenied user={user} />;
 
   if (!userData) {
     return (
-      <AppLayout user={user}>
-        <Card className="border-0 shadow-sm">
-          <Card.Body className="text-center py-5">
-            <i className="bi bi-exclamation-triangle" style={{ fontSize: '3rem', opacity: 0.3 }}></i>
-            <h5 className="mt-3">User Not Found</h5>
-            <p className="text-muted">The requested user could not be found.</p>
-            <Button onClick={() => router.push('/admin/users')}>
-              Back to Users
-            </Button>
-          </Card.Body>
-        </Card>
-      </AppLayout>
+      <AdminPage user={user}>
+        <section className={styles.card}>
+          <EmptyState
+            icon="bi-person-x"
+            title="User not found"
+            text="The requested user could not be found."
+            action={<Button onClick={() => router.push('/admin/users')}>Back to Users</Button>}
+          />
+        </section>
+      </AdminPage>
     );
   }
 
   return (
-    <AppLayout user={user}>
+    <AdminPage user={user}>
       <Toast toast={toast} onClose={hideToast} />
 
-      {/* Hero Header */}
-      <Card className="border-0 shadow-sm mb-4" style={{ background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)' }}>
-        <Card.Body className="text-white p-4">
-          <Row className="align-items-center">
-            <Col md={8}>
-              <div className="d-flex align-items-center mb-2">
-                <Button
-                  variant="link"
-                  className="text-white p-0 me-3"
-                  style={{ textDecoration: 'none', fontSize: '1.5rem' }}
-                  onClick={() => router.push('/admin/users')}
-                >
-                  <i className="bi bi-arrow-left-circle"></i>
-                </Button>
-                <h2 className="mb-0">
-                  <i className="bi bi-pencil-square me-3"></i>
-                  Edit User
-                </h2>
-              </div>
-              <p className="mb-0 opacity-90 ms-5 ps-2">
-                Update user details, roles, and permissions
-              </p>
-            </Col>
-            <Col md={4} className="text-md-end">
-              <div className="d-flex flex-column align-items-md-end gap-2">
-                <Badge bg="light" text="dark" className="px-3 py-2">
-                  <i className="bi bi-person-circle me-2"></i>
-                  @{userData.username}
-                </Badge>
-                <Badge bg={getRoleBadge(userRole)} className="px-3 py-2">
-                  <i className={`bi ${userRole === 'client' ? 'bi-person' : 'bi-briefcase'} me-2`}></i>
-                  {userRole?.toUpperCase()}
-                  {isAdmin && userRole === 'staff' && ' (ADMIN)'}
-                </Badge>
-              </div>
-            </Col>
-          </Row>
-        </Card.Body>
-      </Card>
+      <AdminHeader
+        icon="bi-pencil-square"
+        title="Edit User"
+        description="Update user details, roles and permissions"
+        backLabel="Back to Users"
+        onBack={() => router.push('/admin/users')}
+      />
 
-      {/* User Information Card */}
-      <Row className="mb-4">
-        <Col md={3}>
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Body className="text-center">
-              <div
-                className="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center"
-                style={{
-                  width: '100px',
-                  height: '100px',
-                  background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)',
-                  color: 'white',
-                  fontSize: '2rem',
-                  fontWeight: '600'
-                }}
-              >
-                {userData.firstName?.[0]}{userData.lastName?.[0]}
-              </div>
-              <h5 className="mb-1">{userData.firstName} {userData.lastName}</h5>
-              <p className="text-muted small mb-3">@{userData.username}</p>
-              <Badge bg={getStatusBadge(userData.status)} className="mb-2">
-                <i
-                  className={`bi ${userData.status === 'active'
-                    ? 'bi-check-circle'
-                    : userData.status === 'invited'
-                      ? 'bi-clock'
-                      : userData.status === 'suspended'
-                        ? 'bi-x-circle'
-                        : 'bi-dash-circle'
-                    } me-1`}
-                ></i>
-                {userData.status}
-              </Badge>
-              <div className="text-muted small mt-3">
-                <i className="bi bi-envelope me-2"></i>
-                {userData.email}
-              </div>
-            </Card.Body>
-          </Card>
+      <Row className="g-3 align-items-start">
+        <Col lg={4} xl={3}>
+          <section className={`${styles.card} text-center mb-3`}>
+            <Avatar person={userData} large />
+            <h2 className="h5 fw-bold mt-3 mb-1">{userData.firstName} {userData.lastName}</h2>
+            <p className="text-muted small mb-3">@{userData.username}</p>
+            <div className={`${styles.pillRow} justify-content-center mb-3`}>
+              <UserStatusPill status={userData.status} />
+              {userRole && <UserTypePill type={userRole} />}
+              {isAdmin && userRole === 'staff' && <Pill tone="solid">Admin</Pill>}
+            </div>
+            <div className="text-muted small text-break"><i className="bi bi-envelope me-2" aria-hidden="true" />{userData.email}</div>
+          </section>
+          <Notice title="About roles">
+            <p className="mb-2"><strong>Staff</strong> always keep the staff label. Making someone an administrator adds the admin label; removing it takes only that label away.</p>
+            <p className="mb-0"><strong>Clients</strong> have only the client label.</p>
+          </Notice>
         </Col>
 
-        <Col md={9}>
-          <Card className="border-0 shadow-sm">
-            <Card.Header className="bg-white border-bottom" style={{ borderBottom: '2px solid #e9ecef' }}>
-              <h5 className="mb-0 fw-bold">
-                <i className="bi bi-person-lines-fill me-2" style={{ color: '#357C9D' }}></i>
-                User Details
-              </h5>
-            </Card.Header>
-            <Card.Body>
+        <Col lg={8} xl={9}>
+          <section className={styles.card}>
+            <CardTitle icon="bi-person-lines-fill" title="User Details" />
               <Form onSubmit={handleSubmit}>
                 <Row>
                   <Col md={6}>
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">
+                      <Form.Label>
                         First Name <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Control
@@ -373,7 +274,7 @@ export default function EditUserPage() {
                   </Col>
                   <Col md={6}>
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">
+                      <Form.Label>
                         Last Name <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Control
@@ -388,7 +289,7 @@ export default function EditUserPage() {
                 </Row>
 
                 <Form.Group className="mb-3">
-                  <Form.Label className="fw-semibold">Other Names</Form.Label>
+                  <Form.Label>Other Names</Form.Label>
                   <Form.Control
                     type="text"
                     value={otherNames}
@@ -401,7 +302,7 @@ export default function EditUserPage() {
                 <Row>
                   <Col md={6}>
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">Status</Form.Label>
+                      <Form.Label>Status</Form.Label>
                       <Form.Select
                         value={status}
                         onChange={(e) => setStatus(e.target.value)}
@@ -419,7 +320,7 @@ export default function EditUserPage() {
                   </Col>
                   <Col md={6}>
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">Title</Form.Label>
+                      <Form.Label>Title</Form.Label>
                       <Form.Control
                         type="text"
                         value={title}
@@ -435,7 +336,7 @@ export default function EditUserPage() {
                 {userRole === 'staff' && (
                   <>
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">Department</Form.Label>
+                      <Form.Label>Department</Form.Label>
                       <Form.Control
                         type="text"
                         value={department}
@@ -445,8 +346,9 @@ export default function EditUserPage() {
                       />
                     </Form.Group>
 
-                    <Card className="border-warning mb-3" style={{ backgroundColor: '#fff3cd' }}>
-                      <Card.Body>
+                    <div className={styles.formSection}>
+                      <CardTitle icon="bi-shield-check" title="Roles & Permissions" description="What this person can do in the system" />
+                      <div className={`${styles.tile} mb-3`}>
                         <Form.Group className="mb-0">
                           <Form.Check
                             type="checkbox"
@@ -462,22 +364,15 @@ export default function EditUserPage() {
                             disabled={saving}
                           />
                           <Form.Text className="text-muted d-block mt-2" style={{ marginLeft: '1.6rem' }}>
-                            <i className="bi bi-info-circle me-1"></i>
-                            Administrators have full access to all system features. This will add the &quot;admin&quot; label
-                            to the user&apos;s account while maintaining the &quot;staff&quot; label. The role array will be updated
-                            to {isAdmin ? "['staff']" : "['staff', 'admin']"}.
+                            Administrators have full access to all system features.
                           </Form.Text>
                         </Form.Group>
-                      </Card.Body>
-                    </Card>
+                      </div>
 
-                    <Card className="border mb-3">
-                      <Card.Body>
-                        <Form.Label className="small fw-medium d-block mb-2">Additional Privileges</Form.Label>
                         <Row className="g-3">
                           <Col md={12}>
                             <Form.Group className="mb-3">
-                              <Form.Label className="small fw-medium">Assign Supervisor</Form.Label>
+                              <Form.Label>Assign Supervisor</Form.Label>
                               <Form.Select
                                 value={supervisorId}
                                 onChange={(e) => setSupervisorId(e.target.value)}
@@ -490,17 +385,18 @@ export default function EditUserPage() {
                                 ))}
                               </Form.Select>
                               <Form.Text className="text-muted">
-                                Optional. Assign a supervisor to manage this user's timesheets and approvals.
+                                Optional. Assign a supervisor to manage this user&apos;s timesheets and approvals.
                               </Form.Text>
                             </Form.Group>
                           </Col>
                           <Col md={6}>
+                            <div className={styles.tile}>
                             <Form.Check
                               type="checkbox"
                               id="isSupervisor"
                               label={
                                 <span>
-                                  <span className="fw-bold text-info">Supervisor</span>
+                                  <strong>Supervisor</strong>
                                 </span>
                               }
                               checked={isSupervisor}
@@ -509,14 +405,16 @@ export default function EditUserPage() {
                               className="mb-1"
                             />
                             <small className="text-muted d-block ps-4">Can view timesheets of supervised staff.</small>
+                            </div>
                           </Col>
                           <Col md={6}>
+                            <div className={styles.tile}>
                             <Form.Check
                               type="checkbox"
                               id="isFinance"
                               label={
                                 <span>
-                                  <span className="fw-bold text-primary">Finance</span>
+                                  <strong>Finance</strong>
                                 </span>
                               }
                               checked={isFinance}
@@ -532,7 +430,6 @@ export default function EditUserPage() {
                               <div className="ps-4 pt-2">
                                 <Form.Label className="small mb-1">Finance role</Form.Label>
                                 <Form.Select
-                                  size="sm"
                                   value={financeRole || ''}
                                   onChange={(e) => setFinanceRole(e.target.value || null)}
                                   disabled={saving}
@@ -544,20 +441,20 @@ export default function EditUserPage() {
                                 <small className="text-muted d-block mt-1">Roles are organization-scoped and enforced by the Finance API.</small>
                               </div>
                             )}
+                            </div>
                           </Col>
                         </Row>
-                      </Card.Body>
-                    </Card>
+                    </div>
                   </>
                 )}
 
                 {/* Client-specific fields */}
                 {userRole === 'client' && (
-                  <>
+                  <div className={styles.formSection}>
+                    <CardTitle icon="bi-building" title="Client Access" description="The organizations and projects this user can see" />
                     <Form.Group className="mb-4">
-                      <Form.Label className="fw-semibold">Client Organizations</Form.Label>
-                      <Card className="border">
-                        <Card.Body style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                      <Form.Label>Client Organizations</Form.Label>
+                      <div className={styles.pickList}>
                           {clientOrganizations.length === 0 ? (
                             <div className="text-center text-muted py-3">
                               <i className="bi bi-building" style={{ fontSize: '1.5rem', opacity: 0.3 }}></i>
@@ -590,17 +487,15 @@ export default function EditUserPage() {
                               />
                             ))
                           )}
-                        </Card.Body>
-                      </Card>
+                        </div>
                       <Form.Text className="text-muted">
                         Select organizations this user represents.
                       </Form.Text>
                     </Form.Group>
 
                     <Form.Group className="mb-3">
-                      <Form.Label className="fw-semibold">Project Access</Form.Label>
-                      <Card className="border">
-                        <Card.Body style={{ maxHeight: '250px', overflowY: 'auto' }}>
+                      <Form.Label>Project Access</Form.Label>
+                      <div className={styles.pickList}>
                           {clientOrganizationIds.length === 0 ? (
                             <div className="text-center text-muted py-4">
                               <i className="bi bi-arrow-up-circle" style={{ fontSize: '1.5rem', opacity: 0.3 }}></i>
@@ -648,67 +543,25 @@ export default function EditUserPage() {
                               }
                             </>
                           )}
-                        </Card.Body>
-                      </Card>
+                        </div>
                       <Form.Text className="text-muted">
                         Select specific projects this user can access.
                       </Form.Text>
                     </Form.Group>
-                  </>
+                  </div>
                 )}
 
-                {/* Action buttons */}
-                <div className="d-flex gap-2 mt-4 pt-3 border-top">
-                  <Button
-                    variant="outline-secondary"
-                    onClick={() => router.push('/admin/users')}
-                    disabled={saving}
-                  >
-                    <i className="bi bi-x-circle me-2"></i>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={saving || !firstName.trim() || !lastName.trim()}
-                    style={{
-                      boxShadow: '0 2px 8px rgba(37, 99, 235, 0.2)'
-                    }}
-                  >
-                    {saving ? (
-                      <>
-                        <Spinner size="sm" animation="border" className="me-2" />
-                        Saving Changes...
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-check-circle me-2"></i>
-                        Save Changes
-                      </>
-                    )}
+                <div className={styles.actions}>
+                  <Button variant="secondary" onClick={() => router.push('/admin/users')} disabled={saving}>Cancel</Button>
+                  <Button type="submit" disabled={saving || !firstName.trim() || !lastName.trim()}>
+                    {saving ? <Spinner size="sm" animation="border" /> : <i className="bi bi-check-circle" aria-hidden="true" />}
+                    {saving ? 'Saving Changes...' : 'Save Changes'}
                   </Button>
                 </div>
               </Form>
-            </Card.Body>
-          </Card>
+          </section>
         </Col>
       </Row>
-
-      {/* Info Alert */}
-      <Alert variant="info" className="border-0 shadow-sm">
-        <Alert.Heading className="h6">
-          <i className="bi bi-info-circle me-2"></i>
-          About User Roles and Labels
-        </Alert.Heading>
-        <hr />
-        <p className="mb-0 small">
-          <strong>Staff Users:</strong> All staff users have the &quot;staff&quot; label. When you assign admin privileges,
-          the &quot;admin&quot; label is added (role becomes [&quot;staff&quot;, &quot;admin&quot;]). When you remove admin privileges,
-          only the &quot;admin&quot; label is removed (role becomes [&quot;staff&quot;]).
-          <br /><br />
-          <strong>Client Users:</strong> Client users have only the &quot;client&quot; label (role is [&quot;client&quot;]).
-        </p>
-      </Alert>
-    </AppLayout>
+    </AdminPage>
   );
 }

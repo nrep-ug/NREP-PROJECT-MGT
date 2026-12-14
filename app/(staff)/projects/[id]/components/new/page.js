@@ -3,10 +3,11 @@
 import { authenticatedFetch } from '@/lib/apiClient';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, Form, Button, Row, Col, Alert } from 'react-bootstrap';
+import { Form, Alert } from 'react-bootstrap';
 import { useAuth } from '@/hooks/useAuth';
 import { useProject, useProjectMembers } from '@/hooks/useProjects';
 import AppLayout from '@/components/AppLayout';
+import { FormActions, FormHeader, FormSectionTitle, projectFormStyles } from '@/components/project/ProjectForm';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -94,71 +95,15 @@ export default function NewComponentPage() {
     <AppLayout user={user}>
       <Toast toast={toast} onClose={hideToast} />
 
-      <div className="mb-4">
-        <Button
-          variant="link"
-          onClick={() => router.push(`/projects/${params.id}?tab=components`)}
-          className="p-0 mb-3 text-decoration-none"
-          style={{ color: '#357C9D', fontWeight: '500' }}
-        >
-          <i className="bi bi-arrow-left me-2"></i>
-          Back to Components
-        </Button>
+      <FormHeader icon="bi-boxes" title="Add Component" code={project.code} subtitle={project.name} backLabel="Back to Components" onBack={() => router.push(`/projects/${params.id}?tab=components`)} />
 
-        {/* Hero Header Card */}
-        <Card className="border-0 shadow-sm" style={{ background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)' }}>
-          <Card.Body className="text-white p-4">
-            <div className="d-flex justify-content-between align-items-center">
-              <div className="d-flex align-items-center">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                  style={{
-                    width: '56px',
-                    height: '56px',
-                    background: 'rgba(255, 255, 255, 0.2)',
-                    backdropFilter: 'blur(10px)'
-                  }}
-                >
-                  <i className="bi bi-plus-circle" style={{ fontSize: '1.75rem' }}></i>
-                </div>
-                <div>
-                  <h2 className="mb-1 fw-bold">Add Component</h2>
-                  <p className="mb-0 opacity-90">
-                    Project: <strong>{project.code}</strong> — {project.name}
-                  </p>
-                </div>
-              </div>
-              <div className="opacity-15" style={{ fontSize: '5rem', marginTop: '-1rem', marginRight: '-1rem' }}>
-                <i className="bi bi-boxes"></i>
-              </div>
-            </div>
-          </Card.Body>
-        </Card>
-      </div>
-
-      <Card className="border-0 shadow-sm rounded-4">
-        <Card.Body className="p-4">
+      <div className={projectFormStyles.card}>
           <Form onSubmit={handleSubmit}>
             {/* Component Details Section */}
-            <div className="d-flex align-items-center mb-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)',
-                  boxShadow: '0 2px 8px rgba(53, 124, 157, 0.3)'
-                }}
-              >
-                <i className="bi bi-box-seam text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#357C9D', letterSpacing: '0.5px' }}>
-                Component Details
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-box-seam">Component Details</FormSectionTitle>
 
             <Form.Group className="mb-3">
-              <Form.Label className="small fw-medium">
+              <Form.Label>
                 Name <span className="text-danger">*</span>
               </Form.Label>
               <Form.Control
@@ -169,13 +114,11 @@ export default function NewComponentPage() {
                 placeholder="e.g., Backend API"
                 required
                 disabled={submitting}
-                className="bg-light border-0"
-                style={{ padding: '0.75rem', borderRadius: '8px' }}
               />
             </Form.Group>
 
             <Form.Group className="mb-3">
-              <Form.Label className="small fw-medium">Description</Form.Label>
+              <Form.Label>Description</Form.Label>
               <Form.Control
                 as="textarea"
                 rows={4}
@@ -184,38 +127,19 @@ export default function NewComponentPage() {
                 onChange={handleChange}
                 placeholder="Component description..."
                 disabled={submitting}
-                className="bg-light border-0"
-                style={{ padding: '0.75rem', borderRadius: '8px' }}
               />
             </Form.Group>
 
             {/* Team Section */}
-            <div className="d-flex align-items-center mb-3 mt-4">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center me-3"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, #2E9ECC 0%, #0f9488 100%)',
-                  boxShadow: '0 2px 8px rgba(46, 158, 204, 0.3)'
-                }}
-              >
-                <i className="bi bi-person-badge text-white" style={{ fontSize: '1rem' }}></i>
-              </div>
-              <h6 className="text-uppercase fw-bold small mb-0" style={{ color: '#2E9ECC', letterSpacing: '0.5px' }}>
-                Leadership
-              </h6>
-            </div>
+            <FormSectionTitle icon="bi-person-badge">Leadership</FormSectionTitle>
 
             <Form.Group className="mb-4">
-              <Form.Label className="small fw-medium">Component Leader</Form.Label>
+              <Form.Label>Component Leader</Form.Label>
               <Form.Select
                 name="leaderId"
                 value={formData.leaderId}
                 onChange={handleChange}
                 disabled={submitting}
-                className="bg-light border-0"
-                style={{ padding: '0.75rem', borderRadius: '8px' }}
               >
                 <option value="">No leader assigned</option>
                 {teamMembers.map((member) => (
@@ -229,57 +153,9 @@ export default function NewComponentPage() {
               </Form.Text>
             </Form.Group>
 
-            <div className="d-flex justify-content-between align-items-center mt-5 pt-4 border-top">
-              <Button
-                variant="link"
-                className="text-muted text-decoration-none"
-                onClick={() => router.push(`/projects/${params.id}?tab=components`)}
-                disabled={submitting}
-                style={{ fontWeight: '500' }}
-              >
-                <i className="bi bi-arrow-left me-2"></i>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-3 fw-semibold border-0"
-                style={{
-                  background: 'linear-gradient(135deg, #357C9D 0%, #2E9ECC 100%)',
-                  color: 'white',
-                  borderRadius: '10px',
-                  boxShadow: '0 4px 15px rgba(53, 124, 157, 0.4)',
-                  fontSize: '1rem',
-                  transition: 'all 0.3s ease',
-                  transform: 'translateY(0)'
-                }}
-                onMouseEnter={(e) => {
-                  if (!submitting) {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(53, 124, 157, 0.5)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 4px 15px rgba(53, 124, 157, 0.4)';
-                }}
-              >
-                {submitting ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-plus-circle me-2"></i>
-                    Create Component
-                  </>
-                )}
-              </Button>
-            </div>
+            <FormActions onCancel={() => router.push(`/projects/${params.id}?tab=components`)} submitting={submitting} submitLabel="Create Component" submittingLabel="Creating…" submitIcon="bi-plus-circle" />
           </Form>
-        </Card.Body>
-      </Card>
+      </div>
     </AppLayout>
   );
 }

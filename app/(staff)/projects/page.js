@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Table, Badge, Button, Form, InputGroup } from 'react-bootstrap';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
-import { useProjects } from '@/hooks/useProjects';
+import { useProjectBudgets, useProjects } from '@/hooks/useProjects';
 import { useClients } from '@/hooks/useClients';
 import { formatDate } from '@/lib/date';
 import AppLayout from '@/components/AppLayout';
@@ -33,6 +33,8 @@ export default function ProjectsPage() {
   const { data: projects = [], isLoading: projectsLoading, error: projectsError } = useProjects(user?.organizationId);
   const { data: clients = [] } = useClients(user?.organizationId, user?.authUser?.$id);
 
+  const { data: budgets = {} } = useProjectBudgets(user);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [viewMode, setViewMode] = useState('grid');
@@ -44,6 +46,9 @@ export default function ProjectsPage() {
     const matchesStatus = statusFilter === 'all' || project.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  // People who run none of the projects shown get no Budget column at all.
+  const showBudgetColumn = filteredProjects.some((p) => p.$id in budgets);
 
   const stats = {
     total: projects.length,
@@ -159,10 +164,12 @@ export default function ProjectsPage() {
                     {project.startDate && formatDate(project.startDate)}{project.startDate && project.endDate && ' – '}{project.endDate && formatDate(project.endDate)}
                   </div>
                 )}
-                <div className={styles.cardFooter}>
-                  <span className={styles.cardFooterLabel}>Budget</span>
-                  <span className={styles.cardFooterValue}>{getCurrencySymbol(project.budgetCurrency || 'USD')}{project.budgetAmount?.toLocaleString() || '0'}</span>
-                </div>
+                {project.$id in budgets && (
+                  <div className={styles.cardFooter}>
+                    <span className={styles.cardFooterLabel}>Budget</span>
+                    <span className={styles.cardFooterValue}>{getCurrencySymbol(project.budgetCurrency || 'USD')}{budgets[project.$id].toLocaleString()}</span>
+                  </div>
+                )}
               </Link>
             );
           })}
@@ -177,7 +184,7 @@ export default function ProjectsPage() {
                 <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Client</th>
                 <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Status</th>
                 <th className="border-0 py-3 text-muted small fw-semibold text-uppercase">Timeline</th>
-                <th className="border-0 py-3 text-muted small fw-semibold text-uppercase text-end px-4">Budget</th>
+                {showBudgetColumn && <th className="border-0 py-3 text-muted small fw-semibold text-uppercase text-end px-4">Budget</th>}
               </tr>
             </thead>
             <tbody>
@@ -199,7 +206,11 @@ export default function ProjectsPage() {
                         <span className="text-muted small">{formatDate(project.startDate)}{project.endDate ? ` – ${formatDate(project.endDate)}` : ''}</span>
                       ) : <span className="text-muted small">Not set</span>}
                     </td>
-                    <td className="py-3 text-end px-4"><span className="fw-bold" style={{ color: 'var(--nrep-deep-blue)' }}>{getCurrencySymbol(project.budgetCurrency || 'USD')}{project.budgetAmount?.toLocaleString() || '0'}</span></td>
+                    {showBudgetColumn && (
+                      <td className="py-3 text-end px-4">
+                        {project.$id in budgets && <span className="fw-bold" style={{ color: 'var(--nrep-deep-blue)' }}>{getCurrencySymbol(project.budgetCurrency || 'USD')}{budgets[project.$id].toLocaleString()}</span>}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

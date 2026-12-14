@@ -3,22 +3,23 @@
  *         saving a flagged (imported) record requires fixing its numbers;
  *         a successful save marks it checked. Events entered in the app
  *         (and any already linked) must keep a project activity; imported
- *         history may stay unlinked.
+ *         history may stay unlinked. Team members may change their own
+ *         entries; Team Leads, data owners and managers may change others'.
  * DELETE: delete an event (project owner/manager or admin)
  */
 import { adminDatabases, DB_ID } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, getProjectDocument, readBody } from '@/lib/cleanCooking/service';
-import { assertActivityInProject, assertCanEditContext, PARTICIPANT_EDITABLE_KEYS, participantFields } from '@/lib/cleanCooking/participants';
+import { CC, ccHandler, getProjectDocument, HttpError, readBody } from '@/lib/cleanCooking/service';
+import { assertActivityInProject, assertCanAddParticipants, getParticipantRights, PARTICIPANT_EDITABLE_KEYS, participantFields } from '@/lib/cleanCooking/participants';
 
-export const PATCH = ccHandler('write', async ({ request, context, params, access }) => {
+export const PATCH = ccHandler('contribute', async ({ request, context, params, access }) => {
   const existing = await getProjectDocument(CC.PARTICIPANT_EVENTS, params.eventId, params.projectId, 'Event');
+  const rights = await getParticipantRights({ access, context, projectId: params.projectId });
+  if (!rights.canEdit(existing)) throw new HttpError(403, 'You can change only the events you entered. Ask a Team Lead or data owner to change this one.', 'FORBIDDEN');
   const body = await readBody(request);
   const merged = {};
   for (const key of PARTICIPANT_EDITABLE_KEYS) merged[key] = body[key] !== undefined ? body[key] : existing[key];
   const fields = participantFields(merged, { requireActivity: Boolean(existing.activityId) || !existing.importKey });
-  const scope = { access, context, projectId: params.projectId };
-  await assertCanEditContext(scope, existing.context || 'development');
-  if (fields.context !== existing.context) await assertCanEditContext(scope, fields.context);
+  if (fields.context !== existing.context) assertCanAddParticipants(rights, fields.context);
   if (fields.activityId !== existing.activityId) await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.updateDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId, {
     ...fields,

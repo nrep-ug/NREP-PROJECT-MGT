@@ -9,6 +9,7 @@ import { formatDate, formatHours, getWeekStart, getWeekEnd } from '@/lib/date';
 import AppLayout from '@/components/AppLayout';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import styles from './dashboard.module.css';
+import MyActivities from '@/components/activity/MyActivities';
 import ManagerFinanceSnapshot from '@/components/finance/ManagerFinanceSnapshot';
 
 const STAT_CARD_TONES = {
@@ -199,6 +200,8 @@ export default function DashboardPage() {
           </>
         )}
       </Row>
+
+      <MyActivities user={user} />
 
       <ManagerFinanceSnapshot user={user} />
 

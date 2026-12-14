@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Spinner, Button } from 'react-bootstrap';
+import { Button } from 'react-bootstrap';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { databases, Query, COLLECTIONS, DB_ID } from '@/lib/appwriteClient';
-import AppLayout from '@/components/AppLayout';
+import { AdminDenied, AdminHeader, AdminLoading, AdminPage } from '@/components/admin/AdminUI';
 import UserProfileView from '@/components/user/UserProfileView';
 import Toast, { useToast } from '@/components/Toast';
 
@@ -77,44 +77,27 @@ export default function AdminUserDetailsPage() {
         }
     };
 
-    if (authLoading || loading) {
-        return (
-            <AppLayout user={user}>
-                <div className="text-center py-5">
-                    <Spinner animation="border" />
-                    <p className="mt-2 text-muted">Loading user profile...</p>
-                </div>
-            </AppLayout>
-        );
-    }
-
-    if (!user?.isAdmin) {
-        return (
-            <AppLayout user={user}>
-                <div className="alert alert-danger m-4">Access Denied</div>
-            </AppLayout>
-        );
-    }
+    if (authLoading || (user?.isAdmin && loading)) return <AdminLoading user={user} message="Loading user profile..." />;
+    if (!user?.isAdmin) return <AdminDenied user={user} />;
 
     return (
-        <AppLayout user={user}>
+        <AdminPage user={user}>
             <Toast toast={toast} onClose={hideToast} />
 
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <Button variant="link" className="text-decoration-none p-0 mb-1" onClick={() => router.push('/admin/users')}>
-                        <i className="bi bi-arrow-left me-1"></i> Back to Users
+            <AdminHeader
+                icon="bi-person-vcard"
+                title="User Details"
+                description="Contact details, roles and access"
+                backLabel="Back to Users"
+                onBack={() => router.push('/admin/users')}
+                actions={(
+                    <Button onClick={() => router.push(`/admin/users/${userId}/edit`)}>
+                        <i className="bi bi-pencil" aria-hidden="true" />Edit User
                     </Button>
-                    <h1 className="h3 mb-0">User Details</h1>
-                </div>
-                <div>
-                    <Button variant="primary" onClick={() => router.push(`/admin/users/${userId}/edit`)}>
-                        <i className="bi bi-pencil me-2"></i>Edit User
-                    </Button>
-                </div>
-            </div>
+                )}
+            />
 
             <UserProfileView user={profileData} showAdminControls={true} />
-        </AppLayout>
+        </AdminPage>
     );
 }

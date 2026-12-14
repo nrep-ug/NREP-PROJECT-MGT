@@ -4,35 +4,26 @@
  * GET: current owners + the project members who can be chosen
  * PUT: { context, userIds } (project owner/manager or admin)
  */
-import { adminDatabases, adminTeams, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, HttpError, readBody, WRITE_ROLES } from '@/lib/cleanCooking/service';
+import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
+import { CC, ccHandler, HttpError, readBody } from '@/lib/cleanCooking/service';
 import { participantValues } from '@/lib/cleanCooking/participantDomain';
+import { contributors } from '@/lib/projectActivities';
 import { getDataOwners } from '@/lib/cleanCooking/participants';
-
-/** Project team members who can edit Clean Cooking data (the only valid owners). */
-async function eligibleMembers(project) {
-  if (!project.projectTeamId) return [];
-  const result = await adminTeams.listMemberships(project.projectTeamId, [Query.limit(100)]);
-  return result.memberships
-    .filter((m) => (m.roles || []).some((r) => WRITE_ROLES.includes(r)))
-    .map((m) => ({ userId: m.userId, name: (m.userName || m.userEmail || 'Unnamed').trim() }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
 
 export const GET = ccHandler('read', async ({ params, access }) => ({
   owners: await getDataOwners(params.projectId),
-  members: await eligibleMembers(access.project),
+  members: await contributors(access.project),
   canManage: access.canManage,
 }));
 
 export const PUT = ccHandler('manage', async ({ request, context, params, access }) => {
   const body = await readBody(request);
   if (!participantValues('context').includes(body.context)) throw new HttpError(400, 'Choose humanitarian or development.', 'VALIDATION_ERROR');
-  const members = await eligibleMembers(access.project);
+  const members = await contributors(access.project);
   const allowed = new Set(members.map((m) => m.userId));
   const userIds = [...new Set(Array.isArray(body.userIds) ? body.userIds : [])];
   const stranger = userIds.find((id) => !allowed.has(id));
-  if (stranger) throw new HttpError(400, 'Data owners must be project team members who can edit Clean Cooking data (Team Lead or above).', 'VALIDATION_ERROR');
+  if (stranger) throw new HttpError(400, 'Data owners must be on the project team.', 'VALIDATION_ERROR');
 
   const existing = await adminDatabases.listDocuments(DB_ID, CC.DATA_OWNERS, [
     Query.equal('projectId', params.projectId), Query.equal('context', body.context), Query.limit(1),

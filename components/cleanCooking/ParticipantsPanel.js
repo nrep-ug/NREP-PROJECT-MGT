@@ -54,8 +54,10 @@ const shortDate = (d) => (d ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDa
 export const eventDates = (e) => shortDate(e.activityDate);
 /** The event span when it ran over several days, e.g. "11 Mar 2025 – 14 Mar 2025". */
 export const eventSpan = (e) => (e.startDate && e.endDate ? `${shortDate(e.startDate)} – ${shortDate(e.endDate)}` : '');
+/** Who typed the event in; imported history has no person. */
+export const enteredByText = (e) => (e.isMine ? 'You' : e.enteredBy || (e.importKey ? 'Imported' : 'Unknown'));
 const recordedOn = (e) => e.recordedOn || e.$createdAt?.slice(0, 10) || '';
-const activityLabel = (a) => `${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
+const activityLabel = (a) => `${a.activityCode ? `${a.activityCode} ` : ''}${a.name}${a.startDate ? ` (${shortDate(a.startDate)} – ${shortDate(a.dueDate)})` : ''}`;
 
 const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v));
 
@@ -116,7 +118,20 @@ function Breakdown({ title, group, parts, form, set, toggleNotRecorded, children
   );
 }
 
-function EventModal({ show, onHide, projectId, event, preset, districts, activities, canEdit, showToast }) {
+/** The activities to choose from, with the person's own ones first. */
+function ActivityOptions({ activities, userId }) {
+  const option = (a) => <option key={a.$id} value={a.$id}>{activityLabel(a)}</option>;
+  const mine = activities.filter((a) => a.assignedTo?.includes(userId));
+  if (!mine.length) return activities.map(option);
+  return (
+    <>
+      <optgroup label="My activities">{mine.map(option)}</optgroup>
+      <optgroup label="Other activities">{activities.filter((a) => !mine.includes(a)).map(option)}</optgroup>
+    </>
+  );
+}
+
+function EventModal({ show, onHide, projectId, userId, event, preset, districts, activities, canAdd, showToast }) {
   const mutation = useCleanCookingMutation(projectId);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -124,7 +139,7 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
   const toggleNotRecorded = (group) => setForm((f) => ({
     ...f, notRecorded: f.notRecorded.includes(group) ? f.notRecorded.filter((g) => g !== group) : [...f.notRecorded, group],
   }));
-  const blocked = !canEdit?.[form.context];
+  const blocked = !canAdd?.[form.context];
   const today = new Date().toISOString().slice(0, 10);
   // Imported history may stay unlinked; everything else needs an activity.
   const activityRequired = !event || Boolean(event.activityId) || !event.importKey;
@@ -171,7 +186,7 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
               ) : (
                 <Form.Select value={form.activityId} onChange={set('activityId')} required={activityRequired}>
                   <option value="">{activityRequired ? 'Choose the activity…' : 'Not linked'}</option>
-                  {activities.map((a) => <option key={a.$id} value={a.$id}>{activityLabel(a)}</option>)}
+                  <ActivityOptions activities={activities} userId={userId} />
                 </Form.Select>
               )}
             </Form.Group>
@@ -270,7 +285,7 @@ function EventModal({ show, onHide, projectId, event, preset, districts, activit
             </Form.Group>
             {event && (
               <div className="col-12 small text-muted">
-                Recorded on {shortDate(recordedOn(event))}{event.importKey ? ' (KoBo submission)' : ''}
+                Entered by {event.isMine ? 'you' : enteredByText(event)} on {shortDate(recordedOn(event))}{event.importKey ? ' (KoBo submission)' : ''}
               </div>
             )}
           </div>
@@ -347,7 +362,7 @@ function DataOwners({ projectId, showToast }) {
         <i className="bi bi-shield-lock me-1" />
         <strong>Data owners:</strong>{' '}
         {['humanitarian', 'development'].map((c, i) => (
-          <span key={c}>{i ? ' · ' : ''}{CONTEXT_SHORT[c]}: {owners[c]?.length ? owners[c].map(nameOf).join(', ') : 'any editor'}</span>
+          <span key={c}>{i ? ' · ' : ''}{CONTEXT_SHORT[c]}: {owners[c]?.length ? owners[c].map(nameOf).join(', ') : 'anyone on the team'}</span>
         ))}
         {canManage && <Button size="sm" variant="link" className="p-0 ms-2 align-baseline" onClick={() => setOpen((o) => !o)}>{open ? 'Done' : 'Change'}</Button>}
       </div>
@@ -356,21 +371,21 @@ function DataOwners({ projectId, showToast }) {
           {['humanitarian', 'development'].map((c) => (
             <div key={c} className="col-sm-6">
               <div className="small fw-bold mb-1">{CONTEXT_SHORT[c]} records</div>
-              {members.length === 0 && <div className="small text-muted">No Team Leads or managers on this project yet.</div>}
+              {members.length === 0 && <div className="small text-muted">Nobody is on this project’s team yet.</div>}
               {members.map((m) => (
                 <Form.Check key={m.userId} id={`own-${c}-${m.userId}`} className="small" label={m.name}
                   checked={(owners[c] || []).includes(m.userId)} disabled={mutation.isPending} onChange={() => toggle(c, m.userId)} />
               ))}
             </div>
           ))}
-          <div className="col-12 small text-muted">Nobody ticked = any Team Lead or manager can edit. Project managers can always edit.</div>
+          <div className="col-12 small text-muted">Tick the people who may add and change these records. If nobody is ticked, everyone on the team can add events and change their own; Team Leads can change any. Project managers can always edit.</div>
         </div>
       )}
     </div>
   );
 }
 
-export default function ParticipantsPanel({ projectId, access, showToast, initialActivity = null }) {
+export default function ParticipantsPanel({ projectId, userId, access, showToast, initialActivity = null }) {
   const query = useCleanCookingParticipants(projectId);
   const districtsQuery = useCleanCookingDistricts(projectId);
   const activitiesQuery = useProjectMilestones(projectId);
@@ -381,6 +396,7 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
   const [showAdd, setShowAdd] = useState(false);
   const [source, setSource] = useState('nrep');
   const [onlyReview, setOnlyReview] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [search, setSearch] = useState('');
   const [activityFilter, setActivityFilter] = useState(initialActivity || '');
   const [preset, setPreset] = useState(null);
@@ -399,18 +415,20 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
     const q = search.trim().toLowerCase();
     return (events || []).filter((e) => (source === 'all' || e.source === source)
       && (!activityFilter || (activityFilter === 'none' ? !e.activityId : e.activityId === activityFilter))
+      && (!onlyMine || e.isMine)
       && (!onlyReview || e.reviewStatus === 'needs_review')
-      && (!q || `${e.district} ${e.venue || ''} ${e.eventName || ''} ${e.engagementOther || ''} ${e.responsiblePerson || ''}`.toLowerCase().includes(q)));
-  }, [events, source, onlyReview, search, activityFilter]);
+      && (!q || `${e.district} ${e.venue || ''} ${e.eventName || ''} ${e.engagementOther || ''} ${e.responsiblePerson || ''} ${e.enteredBy || ''}`.toLowerCase().includes(q)));
+  }, [events, source, onlyReview, onlyMine, search, activityFilter]);
 
   if (query.isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (query.error) return <Alert variant="warning">{query.error.message}</Alert>;
-  const { summary, canEdit, notDeployed } = query.data;
+  const { summary, canAdd, notDeployed } = query.data;
   if (notDeployed) {
     return <Alert variant="info">The participant log table isn’t set up yet. An administrator needs to run <code>npm run schema:clean-cooking -- --apply</code>.</Alert>;
   }
   const { nrep, thirdParty } = summary;
-  const anyEdit = access.canWrite && (canEdit.humanitarian || canEdit.development);
+  const anyAdd = canAdd.humanitarian || canAdd.development;
+  const mineCount = events.filter((e) => e.isMine).length;
   const needsReview = nrep.needsReview + thirdParty.needsReview;
 
   const remove = (event) => {
@@ -442,8 +460,8 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
 
       <SectionCard
         title="Participant log"
-        description="One row per event. Numbers must add up to the total before they can be saved."
-        action={anyEdit && <Button size="sm" className={styles.primaryButton} onClick={() => { setPreset(activityFilter && activityFilter !== 'none' ? { activityId: activityFilter } : null); setShowAdd(true); }}><i className="bi bi-plus-lg me-1" />Add event</Button>}
+        description="One row per event. The whole project team sees every entry and who made it."
+        action={anyAdd && <Button size="sm" className={styles.primaryButton} onClick={() => { setPreset(activityFilter && activityFilter !== 'none' ? { activityId: activityFilter } : null); setShowAdd(true); }}><i className="bi bi-plus-lg me-1" />Add event</Button>}
         flush
       >
         <div className={`${styles.toolbar} px-3 pt-3`}>
@@ -459,6 +477,9 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
               <option value="none">Not linked to an activity</option>
             </Form.Select>
             <Form.Control size="sm" placeholder="Search district, venue, person…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
+            {mineCount > 0 && (
+              <Form.Check id="only-mine" className="small" label={`My entries only (${fmt(mineCount)})`} checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
+            )}
             {needsReview > 0 && (
               <Form.Check id="only-review" className="small" label={`Needs review only (${fmt(needsReview)})`} checked={onlyReview} onChange={(e) => setOnlyReview(e.target.checked)} />
             )}
@@ -471,7 +492,7 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
             <table className={`table ${styles.table}`}>
               <thead>
                 <tr>
-                  <th>Date</th><th>Event</th><th>Where</th>
+                  <th>Date</th><th>Event</th><th>Where</th><th>Entered by</th>
                   <th className={styles.num}>People</th><th className={styles.num}>Women</th><th className={styles.num}>Refugees</th><th />
                 </tr>
               </thead>
@@ -481,7 +502,6 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
                     <td className="text-nowrap">
                       {eventDates(e)}
                       {eventSpan(e) && <div className="small text-muted">Event {eventSpan(e)}</div>}
-                      <div className="small text-muted">Recorded {shortDate(recordedOn(e))}</div>
                     </td>
                     <td>
                       <div className={styles.strong}>{e.eventName || (e.engagementType === 'other' ? e.engagementOther : participantLabel('engagementType', e.engagementType))}</div>
@@ -497,12 +517,16 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
                       </div>
                     </td>
                     <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
+                    <td>
+                      {enteredByText(e)}
+                      <div className="small text-muted text-nowrap">{shortDate(recordedOn(e))}</div>
+                    </td>
                     <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">≈ {fmt(peopleReached(e))} est.</div>}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('sex') ? '—' : fmt(e.female)}</td>
                     <td className={styles.num}>{e.notRecorded?.includes('nationality') ? '—' : fmt(e.refugee)}</td>
                     <td className="text-end text-nowrap">
                       {e.reviewStatus === 'needs_review' && <Badge bg="warning" text="dark" className="me-2" title={e.reviewNotes || ''}>Needs review</Badge>}
-                      {access.canWrite && canEdit[e.context] && (
+                      {e.canEdit && (
                         <Button size="sm" variant="light" onClick={() => setEditing(e)} aria-label="Edit event"><i className="bi bi-pencil" /></Button>
                       )}
                       {access.canManage && (
@@ -521,11 +545,12 @@ export default function ParticipantsPanel({ projectId, access, showToast, initia
         show={showAdd || Boolean(editing)}
         onHide={() => { setShowAdd(false); setEditing(null); setPreset(null); }}
         projectId={projectId}
+        userId={userId}
         event={editing}
         preset={preset}
         activities={activities}
         districts={districtsQuery.data || []}
-        canEdit={canEdit}
+        canAdd={canAdd}
         showToast={showToast}
       />
     </div>

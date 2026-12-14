@@ -9,7 +9,7 @@ import { CLEAN_COOKING_MODULE_KEY } from '@/lib/cleanCooking/schema.cjs';
 
 export const GET = ccHandler('read', async ({ params, access }) => ({
   enabled: await isModuleEnabled(params.projectId),
-  access: { canWrite: access.canWrite, canManage: access.canManage },
+  access: { canContribute: access.canContribute, canWrite: access.canWrite, canManage: access.canManage },
 }), { requireEnabled: false });
 
 export const POST = ccHandler('manage', async ({ context, params }) => {

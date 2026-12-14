@@ -1,13 +1,14 @@
 /**
  * Participant log for a project (one record per engagement event).
- * GET:  events + dashboard summary + whether the caller can edit each context
+ * GET:  events (with who entered them and whether the caller can edit them) +
+ *       dashboard summary + which contexts the caller can add to
  * POST: add an event (form validation is strict; the project activity it
  *       delivered is required)
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, ccHandler, listAll, readBody } from '@/lib/cleanCooking/service';
 import { summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
-import { assertActivityInProject, assertCanEditContext, getDataOwners, participantFields } from '@/lib/cleanCooking/participants';
+import { assertActivityInProject, assertCanAddParticipants, enteredByNames, getParticipantRights, participantFields } from '@/lib/cleanCooking/participants';
 
 export const GET = ccHandler('read', async ({ params, access, context }) => {
   let events;
@@ -15,22 +16,29 @@ export const GET = ccHandler('read', async ({ params, access, context }) => {
     events = await listAll(CC.PARTICIPANT_EVENTS, [Query.equal('projectId', params.projectId)]);
   } catch (error) {
     // Table not created yet → empty log rather than an error.
-    if (error?.code === 404) return { events: [], summary: summarizeParticipantLog([]), canEdit: {}, notDeployed: true };
+    if (error?.code === 404) return { events: [], summary: summarizeParticipantLog([]), canAdd: {}, notDeployed: true };
     throw error;
   }
   events.sort((a, b) => b.activityDate.localeCompare(a.activityDate) || a.district.localeCompare(b.district));
-  const owners = await getDataOwners(params.projectId);
-  const may = (ctx) => access.canWrite && (access.canManage || !owners[ctx].length || owners[ctx].includes(context.accountId));
+  const [rights, names] = await Promise.all([
+    getParticipantRights({ access, context, projectId: params.projectId }),
+    enteredByNames(events),
+  ]);
   return {
-    events,
+    events: events.map((e) => ({
+      ...e,
+      enteredBy: names[e.createdBy] || null,
+      isMine: e.createdBy === context.accountId,
+      canEdit: rights.canEdit(e),
+    })),
     summary: summarizeParticipantLog(events),
-    canEdit: { humanitarian: may('humanitarian'), development: may('development') },
+    canAdd: { humanitarian: rights.canAdd('humanitarian'), development: rights.canAdd('development') },
   };
 });
 
-export const POST = ccHandler('write', async ({ request, context, params, access }) => {
+export const POST = ccHandler('contribute', async ({ request, context, params, access }) => {
   const fields = participantFields(await readBody(request), { requireActivity: true });
-  await assertCanEditContext({ access, context, projectId: params.projectId }, fields.context);
+  assertCanAddParticipants(await getParticipantRights({ access, context, projectId: params.projectId }), fields.context);
   await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.createDocument(DB_ID, CC.PARTICIPANT_EVENTS, ID.unique(), {
     projectId: params.projectId,

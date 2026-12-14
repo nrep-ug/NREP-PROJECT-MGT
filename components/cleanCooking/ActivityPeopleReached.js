@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { Card } from 'react-bootstrap';
 import { useCleanCookingParticipants, useCleanCookingStatus } from '@/hooks/useCleanCooking';
 import { participantLabel, peopleReached, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
-import { eventDates } from './ParticipantsPanel';
+import { enteredByText, eventDates } from './ParticipantsPanel';
 import styles from './CleanCooking.module.css';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
@@ -24,7 +24,7 @@ export default function ActivityPeopleReached({ projectId, activityId }) {
   const s = useMemo(() => summarizeParticipants(events), [events]);
   if (!enabled || !query.data || query.data.notDeployed) return null;
 
-  const canLog = query.data.canEdit?.humanitarian || query.data.canEdit?.development;
+  const canLog = query.data.canAdd?.humanitarian || query.data.canAdd?.development;
   const logHref = `/projects/${projectId}?tab=clean-cooking&section=participants&activity=${activityId}`;
   const recordedSex = s.sex.female + s.sex.male;
 
@@ -38,7 +38,7 @@ export default function ActivityPeopleReached({ projectId, activityId }) {
           )}
         </div>
         {events.length === 0 ? (
-          <div className="small text-muted">No participants logged for this activity yet.</div>
+          <div className="small text-muted">No participants logged for this activity yet. Everyone on the project team will see entries here once they are added.</div>
         ) : (
           <>
             <div className="d-flex flex-wrap gap-4 mb-2">
@@ -49,13 +49,14 @@ export default function ActivityPeopleReached({ projectId, activityId }) {
             </div>
             <div className={styles.tableWrap}>
               <table className={`table ${styles.table}`}>
-                <thead><tr><th>Date</th><th>Event</th><th>Where</th><th className={styles.num}>People</th></tr></thead>
+                <thead><tr><th>Date</th><th>Event</th><th>Where</th><th>Entered by</th><th className={styles.num}>People</th></tr></thead>
                 <tbody>
                   {events.map((e) => (
                     <tr key={e.$id}>
                       <td className="text-nowrap">{eventDates(e)}</td>
                       <td>{e.eventName || (e.engagementType === 'other' ? e.engagementOther : participantLabel('engagementType', e.engagementType))}</td>
                       <td>{e.district}{e.venue ? ` · ${e.venue}` : ''}</td>
+                      <td>{enteredByText(e)}</td>
                       <td className={styles.num}>{fmt(e.total)}{e.isExhibition && <div className="small text-muted">≈ {fmt(peopleReached(e))} est.</div>}</td>
                     </tr>
                   ))}

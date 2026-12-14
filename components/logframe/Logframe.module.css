@@ -1,0 +1,62 @@
+/* Modals render outside the page wrapper, so every colour has a fallback. */
+.primaryButton,
+.primaryButton:hover,
+.primaryButton:focus {
+  background: #054653 !important;
+  border-color: #054653 !important;
+  color: #fff !important;
+}
+.primaryButton:hover { filter: brightness(1.15); }
+.secondaryButton,
+.secondaryButton:hover,
+.secondaryButton:focus {
+  background: #fff !important;
+  border-color: #14B8A6 !important;
+  color: #054653 !important;
+}
+.secondaryButton:hover { background: #E6F7F5 !important; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.toolbar .grow { flex: 1 1 220px; }
+
+.muted { color: #667982; font-size: 0.82rem; }
+
+.issueList { max-height: 14rem; overflow-y: auto; font-size: 0.85rem; margin: 0; padding-left: 1.1rem; }
+
+/* ---------- View switch ---------- */
+.viewSwitch { display: inline-flex; border: 1px solid #14B8A6; border-radius: 999px; overflow: hidden; }
+.viewSwitch button { border: 0; background: #fff; color: #054653; font-size: 0.82rem; font-weight: 600; padding: 0.3rem 0.85rem; }
+.viewSwitch button[aria-pressed='true'] { background: #054653; color: #fff; }
+
+/* ---------- Status bar + legend ---------- */
+.statusBar { display: flex; height: 0.5rem; border-radius: 999px; overflow: hidden; background: #EEF2F4; min-width: 5rem; }
+.statusBar span { display: block; height: 100%; }
+.statusBar span[data-status='completed'], .legend i[data-status='completed'] { background: #054653; }
+.statusBar span[data-status='on_track'], .legend i[data-status='on_track'] { background: #14B8A6; }
+.statusBar span[data-status='in_preparation'], .legend i[data-status='in_preparation'] { background: #5B8FD6; }
+.statusBar span[data-status='delayed'], .legend i[data-status='delayed'] { background: #E0912F; }
+.statusBar span[data-status='not_started'], .legend i[data-status='not_started'] { background: #A9BCC3; }
+.statusBar span[data-status='cancelled'], .legend i[data-status='cancelled'] { background: #D46A6A; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.75rem; color: #4A5D65; margin-top: 0.75rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.legend i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; }
+
+/* ---------- Results at a glance ---------- */
+.overview { display: grid; gap: 1rem; }
+.overviewGroup { display: grid; gap: 0.35rem; }
+.overviewHead { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0.75rem; border-radius: 8px; background: #054653; color: #fff; font-size: 0.88rem; }
+.overviewHead span:last-child { font-weight: 700; white-space: nowrap; }
+.overviewRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.6fr) minmax(7rem, 0.8fr); gap: 0.75rem; align-items: center; padding: 0.3rem 0.75rem; font-size: 0.85rem; }
+.overviewRow[data-budget='false'] { grid-template-columns: minmax(0, 2.2fr) minmax(7rem, 1fr); }
+.overviewRow:nth-child(odd) { background: #F7FBFB; border-radius: 6px; }
+.overviewLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overviewLabel b { color: #054653; margin-right: 0.25rem; }
+.overviewBarCell { display: flex; align-items: center; gap: 0.5rem; }
+.budgetTrack { flex: 1; height: 0.7rem; background: #EEF3F5; border-radius: 999px; overflow: hidden; }
+.budgetTrack span { display: block; height: 100%; background: linear-gradient(90deg, #054653, #14B8A6); border-radius: 999px; }
+.overviewAmount { font-weight: 700; white-space: nowrap; min-width: 6.5rem; text-align: right; }
+.overviewStatus { display: grid; gap: 0.15rem; }
+@media (max-width: 767px) {
+  .overviewRow, .overviewRow[data-budget='false'] { grid-template-columns: 1fr; gap: 0.25rem; }
+  .overviewLabel { white-space: normal; }
+}

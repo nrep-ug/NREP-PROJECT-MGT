@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { COLLECTIONS, adminDatabases, adminTeams, ID, Query, DB_ID } from '@/lib/appwriteAdmin';
 import { authenticateRequest, isStaffContext } from '@/lib/routeAuth';
+import { parseBudgetAmount, saveProjectBudget, withoutTotal } from '@/lib/projectBudgets';
 import { getProjectDocPermissions } from '@/lib/rbac';
 import { getDefaultRoleDocuments } from '@/lib/projectRoles';
 
@@ -39,7 +40,7 @@ export async function GET(request) {
 
     const response = await adminDatabases.listDocuments(DB_ID, COL_PROJECTS, queries);
 
-    return NextResponse.json({ projects: response.documents, total: response.total });
+    return NextResponse.json({ projects: response.documents.map(withoutTotal), total: response.total });
   } catch (error) {
     console.error('[API /projects GET]', error);
     return NextResponse.json({ error: error.message || 'Failed to fetch projects' }, { status: 500 });
@@ -78,6 +79,7 @@ export async function POST(request) {
     if (!code || !name) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
+    const total = parseBudgetAmount(budgetAmount ?? 0);
 
     // 1. Create project team
     const projectTeamId = `proj_${code.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
@@ -103,7 +105,7 @@ export async function POST(request) {
       startDate: startDate || null,
       endDate: endDate || null,
       status: status || 'planned',
-      budgetAmount: budgetAmount || 0,
+      budgetAmount: 0, // Kept privately: see saveProjectBudget below.
       budgetCurrency: budgetCurrency || 'USD',
       createdBy,
     };
@@ -115,6 +117,8 @@ export async function POST(request) {
       projectData,
       permissions
     );
+
+    await saveProjectBudget(project.$id, total, createdBy);
 
     // 3. Add creator as project owner
     try {
@@ -175,6 +179,6 @@ export async function POST(request) {
     return NextResponse.json({ project }, { status: 201 });
   } catch (error) {
     console.error('[API /projects POST]', error);
-    return NextResponse.json({ error: error.message || 'Failed to create project' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to create project' }, { status: error.status || 500 });
   }
 }

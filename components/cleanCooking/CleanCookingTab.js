@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Spinner } from 'react-bootstrap';
 import { useCleanCookingMutation, useCleanCookingStatus } from '@/hooks/useCleanCooking';
 import SectionCard from '@/components/ui/SectionCard';
@@ -17,7 +16,7 @@ import styles from './CleanCooking.module.css';
 
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
-  { key: 'participants', label: 'Participants', icon: 'bi-person-lines-fill' },
+  { key: 'participants', label: 'Participant log', icon: 'bi-person-lines-fill' },
   { key: 'field', label: 'Field reports', icon: 'bi-clipboard-data' },
   { key: 'figures', label: 'Sales figures', icon: 'bi-bar-chart-line' },
   { key: 'sales', label: 'Company sales', icon: 'bi-receipt' },
@@ -35,10 +34,10 @@ const SECTIONS = [
  */
 export default function CleanCookingTab({ project, user, showToast }) {
   const searchParams = useSearchParams();
-  const [section, setSection] = useState(() => {
-    const wanted = searchParams.get('section');
-    return SECTIONS.some((s) => s.key === wanted) ? wanted : 'dashboard';
-  });
+  const router = useRouter();
+  const wanted = searchParams.get('section');
+  const section = SECTIONS.some((s) => s.key === wanted) ? wanted : 'dashboard';
+  const setSection = (key) => router.push(`/projects/${project.$id}?tab=clean-cooking&section=${key}`, { scroll: false });
   const initialActivity = searchParams.get('activity');
   const status = useCleanCookingStatus(project.$id);
   const mutation = useCleanCookingMutation(project.$id);
@@ -102,7 +101,7 @@ export default function CleanCookingTab({ project, user, showToast }) {
       </div>
 
       {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} onNavigate={setSection} />}
-      {section === 'participants' && <ParticipantsPanel projectId={project.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
+      {section === 'participants' && <ParticipantsPanel projectId={project.$id} userId={user?.authUser?.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
       {section === 'field' && <FieldReportsPanel projectId={project.$id} access={access} showToast={showToast} />}
       {section === 'figures' && <MarketFiguresPanel projectId={project.$id} />}
       {section === 'sales' && <CompanySalesPanel projectId={project.$id} access={access} showToast={showToast} />}
