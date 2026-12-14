@@ -1,20 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Form } from 'react-bootstrap';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CAMPAIGN_REACH, MEDIA_POPULATION, MEDIA_SOURCE, summarizeMedia } from '@/lib/cleanCooking/mediaReachFigures';
+import { CAMPAIGN_REACH, MEDIA_PLACEMENTS, MEDIA_POPULATION, MEDIA_SOURCE, summarizeMedia } from '@/lib/cleanCooking/mediaReachFigures';
+import { inPeriod } from '@/lib/cleanCooking/period';
+import EmptyState from '@/components/ui/EmptyState';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import styles from './CleanCooking.module.css';
 
-const MEDIA = summarizeMedia();
 const COLORS = { TV: '#054653', Radio: '#14B8A6', Billboard: '#9BD9CF' };
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 const pct = (f) => `${Math.round(f * 1000) / 10}%`;
 const millions = (v) => `${Math.round(v / 100000) / 10}M`;
 const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-UG', { month: 'short', year: 'numeric' });
-const MONTH_ROWS = MEDIA.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
 // Station label carries its number of engagements, e.g. "CBS (4)".
 const withCount = (rows) => rows.map((s) => ({ ...s, label: `${s.station} (${s.placements})` }));
 const METRICS = {
@@ -90,8 +90,10 @@ function StationBars({ rows, metric }) {
   );
 }
 
-export default function MediaReach() {
-  const span = `${monthLabel(MEDIA.firstDate.slice(0, 7))} – ${monthLabel(MEDIA.lastDate.slice(0, 7))}`;
+export default function MediaReach({ period }) {
+  const MEDIA = useMemo(() => summarizeMedia(MEDIA_PLACEMENTS.filter((m) => inPeriod(m.date, period))), [period]);
+  const monthRows = MEDIA.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
+  const span = period ? period.label : `${monthLabel(MEDIA.firstDate.slice(0, 7))} – ${monthLabel(MEDIA.lastDate.slice(0, 7))}`;
   const count = (medium) => MEDIA.airTime.filter((s) => s.medium === medium).length;
   const [stationMetric, setStationMetric] = useState('totalReach');
   const [billboardMetric, setBillboardMetric] = useState('totalReach');
@@ -102,6 +104,9 @@ export default function MediaReach() {
       description={`Radio, TV and billboard placements, ${span}. Never added to people reached directly. Source: ${MEDIA_SOURCE}.`}
       className="mb-3"
     >
+      {MEDIA.placements === 0 ? (
+        <EmptyState icon="bi-broadcast" title={`No media placements in ${span}`} text="Placements run from November 2024 to November 2025." />
+      ) : (<>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3">
           <MetricCard tone="teal" label="Media placements" value={fmt(MEDIA.placements)} hint={`${fmt(MEDIA.districts)} districts`} icon="bi-broadcast" />
@@ -120,7 +125,7 @@ export default function MediaReach() {
       <div className="small fw-bold text-muted text-uppercase mb-2">Placements per month</div>
       <div className={`${styles.chartBox} mb-4`}>
         <ResponsiveContainer>
-          <BarChart data={MONTH_ROWS} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+          <BarChart data={monthRows} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
             <CartesianGrid vertical={false} stroke="#E6EEF1" />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} angle={-40} textAnchor="end" height={56} />
             <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} width={40} />
@@ -138,6 +143,7 @@ export default function MediaReach() {
         <div className="small text-muted">Reach estimates from the tracker; never added to people reached directly.</div>
       </div>
 
+      {MEDIA.airTime.length > 0 && (<>
       <ChartHeading title="Reach by station (engagements)" rows={MEDIA.airTime} metric={stationMetric} onMetric={setStationMetric} />
       <p className="small text-muted mb-2">
         Each engagement: {fmt(MEDIA_POPULATION)} × the station&apos;s listenership × {pct(CAMPAIGN_REACH)} campaign reach, as in the tracker. A station&apos;s bar adds up all its engagements.
@@ -148,8 +154,14 @@ export default function MediaReach() {
         <span><span style={{ display: 'inline-block', width: 10, height: 10, background: COLORS.Radio, marginRight: 6 }} />Radio</span>
       </div>
 
+      </>)}
+
+      {MEDIA.billboards.length > 0 && (<>
       <ChartHeading title="Reach by billboard site (quarters on display)" rows={MEDIA.billboards} metric={billboardMetric} onMetric={setBillboardMetric} />
+      {period && <p className="small text-muted mb-2">Billboards are logged on the last day of each quarter (31 May, 31 August, 30 November).</p>}
       <StationBars rows={withCount(MEDIA.billboards)} metric={billboardMetric} />
+      </>)}
+      </>)}
     </SectionCard>
   );
 }

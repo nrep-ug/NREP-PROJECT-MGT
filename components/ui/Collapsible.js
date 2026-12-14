@@ -92,7 +92,7 @@ export function CollapseControls({ rootId }) {
   }, [rootId]);
   if (!ctx) return null;
   return (
-    <div className="d-flex flex-wrap gap-2 justify-content-end no-print">
+    <div className="d-flex flex-wrap gap-2 justify-content-end ms-auto no-print">
       <span className="small text-muted align-self-center me-1">Collapsed sections are left out of the printout.</span>
       <Button size="sm" variant="light" onClick={() => ctx.setAll(true)}><i className="bi bi-arrows-collapse me-1" />Collapse all</Button>
       <Button size="sm" variant="light" onClick={() => ctx.setAll(false)}><i className="bi bi-arrows-expand me-1" />Expand all</Button>

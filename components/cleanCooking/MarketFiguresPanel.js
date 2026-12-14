@@ -7,7 +7,9 @@ import { useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/us
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { marketLabel } from '@/lib/cleanCooking/marketDomain';
+import { marketLabel, summarizeMarketFigures } from '@/lib/cleanCooking/marketDomain';
+import { marketFiguresIn } from '@/lib/cleanCooking/period';
+import { PartlyNote } from './PeriodPicker';
 import styles from './CleanCooking.module.css';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
@@ -113,17 +115,22 @@ function EventCounts({ rows }) {
  * sales) and are never added together. EPCs distributed by NREP are not
  * shown: they are already included in the company sales.
  */
-export default function MarketFiguresPanel({ projectId }) {
+export default function MarketFiguresPanel({ projectId, period }) {
   const market = useCleanCookingMarketFigures(projectId);
-  const summary = useCleanCookingSummary(projectId);
+  const summary = useCleanCookingSummary(projectId, period);
   const [table, setTable] = useState('company_market_total');
 
   if (market.isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (market.error) return <Alert variant="warning">{market.error.message}</Alert>;
 
-  const { figures, summary: s, notes, notDeployed } = market.data;
-  const companySales = summary.data?.sales?.totalQuantity;
-  const champion = summary.data?.field?.sales;
+  const { notes, notDeployed } = market.data;
+  const figures = marketFiguresIn(market.data.figures, period);
+  const s = summarizeMarketFigures(figures);
+  // Not while the previous period's figures are still on screen.
+  const current = summary.isPlaceholderData ? null : summary.data;
+  const companySales = current?.sales?.totalQuantity;
+  const onlyLonger = companySales === 0 && current.sales.partly?.records > 0;
+  const champion = current?.field?.sales;
   const rows = figures.filter((f) => f.figureType === table);
   const events = new Set(figures.filter((f) => f.figureType === 'event_product_count').map((f) => f.sourceRow)).size;
 
@@ -142,18 +149,19 @@ export default function MarketFiguresPanel({ projectId }) {
 
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl">
-          <MetricCard tone="teal" label="EPCs sold" value={fmt(s.event_product_count.epc)} hint={`Phase 1 · recorded at ${events} events`} icon="bi-fire" />
+          <MetricCard tone="teal" label="EPCs sold" value={fmt(s.event_product_count.epc)} hint={`${period ? period.label : 'Phase 1'} · recorded at ${events} events`} icon="bi-fire" />
         </div>
         <div className="col-sm-6 col-xl">
-          <MetricCard tone="green" label="Company totals (cross-check)" value={fmt(s.company_market_total.epc)} hint={`of ${fmt(s.company_market_total.epcReported)} reported · Kiboko & Digi Wave at 25% · 2025/26`} icon="bi-buildings" />
+          <MetricCard tone="green" label="Company totals (cross-check)" value={fmt(s.company_market_total.epc)} hint={<>of {fmt(s.company_market_total.epcReported)} reported · Kiboko &amp; Digi Wave at 25% · {period ? 'whole of 2025/26, can’t be split by period' : '2025/26'}</>} icon="bi-buildings" />
         </div>
         <div className="col-sm-6 col-xl">
-          <MetricCard tone="blue" label="Brand & size detail" value={companySales === undefined ? '…' : fmt(companySales)} hint="19 companies itemised · used for brand and size charts" icon="bi-tags" />
+          <MetricCard tone="blue" label="Brand & size detail" value={companySales === undefined ? '…' : onlyLonger ? '—' : fmt(companySales)} hint={onlyLonger ? 'Reported only for longer stretches of months' : current ? `${fmt(current.sales.companiesReporting)} companies itemised · used for brand and size charts` : 'Used for brand and size charts'} icon="bi-tags" />
         </div>
         <div className="col-sm-6 col-xl">
           <MetricCard tone="green" label="Champion sales verified" value={champion ? fmt(champion.verifiedQuantity) : '…'} hint="From the champions portal" icon="bi-patch-check" />
         </div>
       </div>
+      <PartlyNote partly={current?.sales?.partly} className="mb-3" />
 
       <SectionCard
         title="Where the figures come from"
@@ -170,7 +178,7 @@ export default function MarketFiguresPanel({ projectId }) {
         flush
       >
         {rows.length === 0 ? (
-          <EmptyState icon="bi-inboxes" title="Nothing here yet" text="These figures appear once the Phase 1 sales data is imported." />
+          <EmptyState icon="bi-inboxes" title={period ? `No event sales in ${period.label}` : 'Nothing here yet'} text={period ? 'Choose another period to see its events.' : 'These figures appear once the Phase 1 sales data is imported.'} />
         ) : table === 'company_market_total' ? <CompanyTotals rows={rows} />
           : <EventCounts rows={rows} />}
       </SectionCard>

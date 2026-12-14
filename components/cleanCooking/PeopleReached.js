@@ -14,9 +14,11 @@ import dynamic from 'next/dynamic';
 import { Button, Form } from 'react-bootstrap';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCleanCookingParticipants } from '@/hooks/useCleanCooking';
-import { EXHIBITION_FACTOR, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, summarizeParticipantLog, summarizeParticipants } from '@/lib/cleanCooking/participantDomain';
+import { inPeriod } from '@/lib/cleanCooking/period';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
+import EmptyState from '@/components/ui/EmptyState';
 import { CollapseToggle, useCollapse } from '@/components/ui/Collapsible';
 import styles from './CleanCooking.module.css';
 
@@ -144,19 +146,20 @@ function SexBars({ data, category, vertical }) {
   );
 }
 
-export default function PeopleReached({ projectId, onNavigate }) {
+export default function PeopleReached({ projectId, period, onNavigate }) {
   const { data } = useCleanCookingParticipants(projectId);
   const [source, setSource] = useState('nrep');
+  const events = useMemo(() => (data?.events || []).filter((e) => inPeriod(e.activityDate, period)), [data, period]);
+  const log = useMemo(() => summarizeParticipantLog(events), [events]);
   const s = useMemo(() => {
     // Every view uses the numbers actually recorded, except "Exhibitions
     // (estimates)", which shows NREP exhibitions alone, scaled by the formula.
-    const all = data?.events || [];
-    if (source === 'exhibitions') return summarizeParticipants(all.filter((e) => e.source !== 'third_party' && e.isExhibition), { estimates: true });
-    return summarizeParticipants(all.filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party')));
-  }, [data, source]);
+    if (source === 'exhibitions') return summarizeParticipants(events.filter((e) => e.source !== 'third_party' && e.isExhibition), { estimates: true });
+    return summarizeParticipants(events.filter((e) => source === 'all' || (e.source === 'third_party') === (source === 'third_party')));
+  }, [events, source]);
   if (!data || data.notDeployed || !data.events.length) return null;
 
-  const { nrep, thirdParty: tp } = data.summary;
+  const { nrep, thirdParty: tp } = log;
   const shown = SOURCES.find((o) => o.value === source);
   const districts = s.byDistrict.slice(0, 15);
   const months = s.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
@@ -180,13 +183,16 @@ export default function PeopleReached({ projectId, onNavigate }) {
       action={(
         <div className="d-flex flex-wrap gap-2 justify-content-end">
           <Form.Select size="sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Events shown" style={{ width: 'auto' }}>
-            {SOURCES.filter((o) => o.value !== 'exhibitions' || nrep.exhibitions?.events).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {SOURCES.filter((o) => o.value !== 'exhibitions' || data.summary.nrep.exhibitions?.events).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Form.Select>
           <Button size="sm" className={`${styles.secondaryButton} no-print`} onClick={() => onNavigate('participants')}>Participant log</Button>
         </div>
       )}
       className="mb-3"
     >
+      {s.events === 0 ? (
+        <EmptyState icon="bi-calendar-x" title={`No ${shown.noun} in ${period ? period.label : 'the log'}`} text="Choose another period, or other events from the list above." />
+      ) : (<>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3"><MetricCard tone="teal" label="People reached" value={source === 'exhibitions' ? `≈ ${fmt(s.total)}` : fmt(s.total)} hint={reachedHint} icon="bi-people" /></div>
         <div className="col-sm-6 col-xl-3"><MetricCard tone="blue" label="Women" value={pct(s.sex.female, s.sex.female + s.sex.male)} hint={`${fmt(s.sex.female)} women · ${fmt(s.sex.male)} men`} icon="bi-gender-female" /></div>
@@ -247,6 +253,7 @@ export default function PeopleReached({ projectId, onNavigate }) {
           </div>
         </ChartPanel>
       </div>
+      </>)}
     </SectionCard>
   );
 }

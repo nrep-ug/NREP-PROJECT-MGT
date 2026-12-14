@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authenticatedFetch } from '@/lib/apiClient';
 
 const base = (projectId) => `/api/clean-cooking/${encodeURIComponent(projectId)}`;
@@ -57,8 +57,13 @@ function useList(key, url, select, enabled = true) {
   return useQuery({ queryKey: key, queryFn: () => request(url), select, staleTime: 30_000, enabled });
 }
 
-export const useCleanCookingSummary = (projectId) =>
-  useList(cleanCookingKeys.summary(projectId), `${base(projectId)}/summary`);
+/** Dashboard figures, for one period ({ value: '2025-06..2025-08' }) or all time. */
+export const useCleanCookingSummary = (projectId, period = null) => useQuery({
+  queryKey: [...cleanCookingKeys.summary(projectId), period?.value || 'all'],
+  queryFn: () => request(`${base(projectId)}/summary${period ? `?period=${encodeURIComponent(period.value)}` : ''}`),
+  staleTime: 30_000,
+  placeholderData: keepPreviousData,
+});
 export const useCleanCookingCompanies = (projectId) =>
   useList(cleanCookingKeys.companies(projectId), `${base(projectId)}/companies`, (d) => d.companies);
 export const useCleanCookingSales = (projectId) =>

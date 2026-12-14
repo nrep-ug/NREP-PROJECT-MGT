@@ -23,7 +23,8 @@ import { useProjectMilestones } from '@/hooks/useProjects';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { EXHIBITION_FACTOR, EXHIBITION_MAX_DAYS, EXHIBITION_MIN_DAYS, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached } from '@/lib/cleanCooking/participantDomain';
+import { EXHIBITION_FACTOR, EXHIBITION_MAX_DAYS, EXHIBITION_MIN_DAYS, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached, summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
+import { inPeriod } from '@/lib/cleanCooking/period';
 import { DistrictSelect } from './ChampionsPanel';
 import styles from './CleanCooking.module.css';
 
@@ -385,7 +386,7 @@ function DataOwners({ projectId, showToast }) {
   );
 }
 
-export default function ParticipantsPanel({ projectId, userId, access, showToast, initialActivity = null }) {
+export default function ParticipantsPanel({ projectId, period, userId, access, showToast, initialActivity = null }) {
   const query = useCleanCookingParticipants(projectId);
   const districtsQuery = useCleanCookingDistricts(projectId);
   const activitiesQuery = useProjectMilestones(projectId);
@@ -410,10 +411,11 @@ export default function ParticipantsPanel({ projectId, userId, access, showToast
     setShowAdd(true);
   }, [initialActivity]);
 
-  const events = query.data?.events;
+  const events = useMemo(() => (query.data?.events || []).filter((e) => inPeriod(e.activityDate, period)), [query.data, period]);
+  const summary = useMemo(() => summarizeParticipantLog(events), [events]);
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (events || []).filter((e) => (source === 'all' || e.source === source)
+    return events.filter((e) => (source === 'all' || e.source === source)
       && (!activityFilter || (activityFilter === 'none' ? !e.activityId : e.activityId === activityFilter))
       && (!onlyMine || e.isMine)
       && (!onlyReview || e.reviewStatus === 'needs_review')
@@ -422,7 +424,7 @@ export default function ParticipantsPanel({ projectId, userId, access, showToast
 
   if (query.isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (query.error) return <Alert variant="warning">{query.error.message}</Alert>;
-  const { summary, canAdd, notDeployed } = query.data;
+  const { canAdd, notDeployed } = query.data;
   if (notDeployed) {
     return <Alert variant="info">The participant log table isn’t set up yet. An administrator needs to run <code>npm run schema:clean-cooking -- --apply</code>.</Alert>;
   }
@@ -486,7 +488,7 @@ export default function ParticipantsPanel({ projectId, userId, access, showToast
           </div>
         </div>
         {shown.length === 0 ? (
-          <EmptyState icon="bi-clipboard-data" title="No events" text={events.length ? 'Nothing matches the filters.' : 'Add the first event, or import the participant log.'} />
+          <EmptyState icon="bi-clipboard-data" title="No events" text={events.length ? 'Nothing matches the filters.' : period && query.data.events.length ? `No events were held in ${period.label}. Clear the period to see the whole log.` : 'Add the first event, or import the participant log.'} />
         ) : (
           <div className={styles.tableWrap}>
             <table className={`table ${styles.table}`}>
