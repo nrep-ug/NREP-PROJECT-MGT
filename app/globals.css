@@ -563,7 +563,21 @@ code {
 /* ---- Collapsible sections and "print what you see" (components/ui/Collapsible.js) ---- */
 section[data-collapsed] { height: auto; align-self: start; }
 
+/* While a page is being turned into a PDF (lib/exportPages.js): figures only. */
+.export-root .no-print, .export-root .btn, .export-root .leaflet-control-zoom, .export-root .leaflet-control-layers, .export-root .leaflet-bar,
+.export-root [data-collapsed] { display: none !important; }
+/* Figures that only the PDF and printout need (on screen they show on hover). */
+.export-only { display: none; }
+.export-root .export-only { display: block; }
+.print-block { display: flow-root; }
+#print-pages { position: fixed; left: -99999px; top: 0; width: 210mm; }
+
 @media print {
+  /* The Print button prints finished page images; nothing else on the page. */
+  body.printing-pages > *:not(#print-pages) { display: none !important; }
+  body.printing-pages #print-pages { position: static; width: auto; }
+  body.printing-pages #print-pages img { display: block; width: 100%; max-height: 100vh; object-fit: contain; break-after: page; }
+  body.printing-pages #print-pages img:last-child { break-after: auto; }
   .no-print { display: none !important; }
   /* Collapsed sections and panels are left out of the printout. */
   [data-collapsed] { display: none !important; }

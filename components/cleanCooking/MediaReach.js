@@ -7,6 +7,7 @@ import { CAMPAIGN_REACH, MEDIA_PLACEMENTS, MEDIA_POPULATION, MEDIA_SOURCE, summa
 import { inPeriod } from '@/lib/cleanCooking/period';
 import EmptyState from '@/components/ui/EmptyState';
 import MetricCard from '@/components/ui/MetricCard';
+import { stackTotal } from '@/components/ui/stackTotal';
 import SectionCard from '@/components/ui/SectionCard';
 import styles from './CleanCooking.module.css';
 
@@ -15,8 +16,7 @@ const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 const pct = (f) => `${Math.round(f * 1000) / 10}%`;
 const millions = (v) => `${Math.round(v / 100000) / 10}M`;
 const monthLabel = (ym) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-UG', { month: 'short', year: 'numeric' });
-// Station label carries its number of engagements, e.g. "CBS (4)".
-const withCount = (rows) => rows.map((s) => ({ ...s, label: `${s.station} (${s.placements})` }));
+const times = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 const METRICS = {
   totalReach: { label: 'Total reach', note: 'Every engagement added up.' },
   uniqueReach: { label: 'Unique individual reach', note: 'Total reach ÷ 3, as in the tracker.' },
@@ -79,9 +79,9 @@ function StationBars({ rows, metric }) {
         <BarChart data={[...rows].sort((a, b) => b[metric] - a[metric])} layout="vertical" margin={{ top: 4, right: 56, bottom: 4, left: 8 }}>
           <CartesianGrid horizontal={false} stroke="#E6EEF1" />
           <XAxis type="number" tickFormatter={millions} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="label" width={200} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
+          <YAxis type="category" dataKey="station" width={180} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
           <Tooltip content={<StationTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-          <Bar dataKey={metric} maxBarSize={18} shape={(props) => <rect x={props.x} y={props.y} width={props.width} height={props.height} rx={3} fill={COLORS[props.payload.medium]} />}>
+          <Bar dataKey={metric} maxBarSize={18} isAnimationActive={false} shape={(props) => <rect x={props.x} y={props.y} width={props.width} height={props.height} rx={3} fill={COLORS[props.payload.medium]} />}>
             <LabelList dataKey={metric} position="right" formatter={millions} style={{ fontSize: 11, fill: '#667982' }} />
           </Bar>
         </BarChart>
@@ -92,7 +92,7 @@ function StationBars({ rows, metric }) {
 
 export default function MediaReach({ period }) {
   const MEDIA = useMemo(() => summarizeMedia(MEDIA_PLACEMENTS.filter((m) => inPeriod(m.date, period))), [period]);
-  const monthRows = MEDIA.byMonth.map((m) => ({ ...m, label: monthLabel(m.month) }));
+  const monthRows = MEDIA.byMonth.map((m) => ({ ...m, label: monthLabel(m.month), all: m.TV + m.Radio + m.Billboard }));
   const span = period ? period.label : `${monthLabel(MEDIA.firstDate.slice(0, 7))} – ${monthLabel(MEDIA.lastDate.slice(0, 7))}`;
   const count = (medium) => MEDIA.airTime.filter((s) => s.medium === medium).length;
   const [stationMetric, setStationMetric] = useState('totalReach');
@@ -109,58 +109,62 @@ export default function MediaReach({ period }) {
       ) : (<>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3">
-          <MetricCard tone="teal" label="Media placements" value={fmt(MEDIA.placements)} hint={`${fmt(MEDIA.districts)} districts`} icon="bi-broadcast" />
+          <MetricCard tone="teal" label="Total media reach" value={millions(MEDIA.totalReach)} hint={`${times(MEDIA.placements, 'placement', 'placements')} · ${times(MEDIA.districts, 'district', 'districts')}`} icon="bi-broadcast" />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <MetricCard label="Radio" value={fmt(MEDIA.byMedium.Radio)} hint={`${fmt(count('Radio'))} stations · adverts and talk shows`} icon="bi-broadcast-pin" />
+          <MetricCard label="Radio reach" value={millions(MEDIA.reachByMedium.Radio)} hint={`${times(MEDIA.byMedium.Radio, 'placement', 'placements')} · ${times(count('Radio'), 'station', 'stations')}`} icon="bi-broadcast-pin" />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <MetricCard tone="blue" label="TV" value={fmt(MEDIA.byMedium.TV)} hint={`${fmt(count('TV'))} channels`} icon="bi-tv" />
+          <MetricCard tone="blue" label="TV reach" value={millions(MEDIA.reachByMedium.TV)} hint={`${times(MEDIA.byMedium.TV, 'placement', 'placements')} · ${times(count('TV'), 'channel', 'channels')}`} icon="bi-tv" />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <MetricCard tone="green" label="Billboard placements" value={fmt(MEDIA.byMedium.Billboard)} hint={`${fmt(MEDIA.billboardSites)} sites`} icon="bi-signpost" />
+          <MetricCard tone="green" label="Billboard reach" value={millions(MEDIA.reachByMedium.Billboard)} hint={`${times(MEDIA.byMedium.Billboard, 'placement', 'placements')} · ${times(MEDIA.billboardSites, 'site', 'sites')}`} icon="bi-signpost" />
         </div>
       </div>
 
+      <div className="print-block">
       <div className="small fw-bold text-muted text-uppercase mb-2">Placements per month</div>
       <div className={`${styles.chartBox} mb-4`}>
         <ResponsiveContainer>
-          <BarChart data={monthRows} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+          <BarChart data={monthRows} margin={{ top: 20, right: 8, bottom: 8, left: 0 }}>
             <CartesianGrid vertical={false} stroke="#E6EEF1" />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} angle={-40} textAnchor="end" height={56} />
             <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} width={40} />
             <Tooltip content={<MonthTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
             <Legend verticalAlign="top" align="left" iconType="square" wrapperStyle={{ fontSize: 13, paddingBottom: 8 }} />
             {Object.keys(COLORS).map((m, i, all) => (
-              <Bar key={m} dataKey={m} stackId="media" fill={COLORS[m]} maxBarSize={48} radius={i === all.length - 1 ? [4, 4, 0, 0] : 0} />
+              <Bar key={m} dataKey={m} stackId="media" fill={COLORS[m]} maxBarSize={48} radius={i === all.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false}>
+                <LabelList valueAccessor={stackTotal(all, m, 'all')} position="top" style={{ fontSize: 11, fill: '#17262D', fontWeight: 600 }} />
+              </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
+      </div>
 
-      <div className="mb-3 p-3 rounded" style={{ background: '#F4FAF9', border: '1px solid #DBE7EC' }}>
+      <div className="print-block mb-3 p-3 rounded" style={{ background: '#F4FAF9', border: '1px solid #DBE7EC' }}>
         <div className="small"><strong>All media, Total reach: {fmt(MEDIA.totalReach)}</strong> · <strong>Unique individual reach: {fmt(MEDIA.uniqueReach)}</strong></div>
         <div className="small text-muted">Reach estimates from the tracker; never added to people reached directly.</div>
       </div>
 
-      {MEDIA.airTime.length > 0 && (<>
-      <ChartHeading title="Reach by station (engagements)" rows={MEDIA.airTime} metric={stationMetric} onMetric={setStationMetric} />
+      {MEDIA.airTime.length > 0 && (<div className="print-block">
+      <ChartHeading title="Reach by station" rows={MEDIA.airTime} metric={stationMetric} onMetric={setStationMetric} />
       <p className="small text-muted mb-2">
         Each engagement: {fmt(MEDIA_POPULATION)} × the station&apos;s listenership × {pct(CAMPAIGN_REACH)} campaign reach, as in the tracker. A station&apos;s bar adds up all its engagements.
       </p>
-      <StationBars rows={withCount(MEDIA.airTime)} metric={stationMetric} />
+      <StationBars rows={MEDIA.airTime} metric={stationMetric} />
       <div className="d-flex gap-3 small text-muted mt-1 mb-4">
         <span><span style={{ display: 'inline-block', width: 10, height: 10, background: COLORS.TV, marginRight: 6 }} />TV</span>
         <span><span style={{ display: 'inline-block', width: 10, height: 10, background: COLORS.Radio, marginRight: 6 }} />Radio</span>
       </div>
 
-      </>)}
+      </div>)}
 
-      {MEDIA.billboards.length > 0 && (<>
-      <ChartHeading title="Reach by billboard site (quarters on display)" rows={MEDIA.billboards} metric={billboardMetric} onMetric={setBillboardMetric} />
+      {MEDIA.billboards.length > 0 && (<div className="print-block">
+      <ChartHeading title="Reach by billboard site" rows={MEDIA.billboards} metric={billboardMetric} onMetric={setBillboardMetric} />
       {period && <p className="small text-muted mb-2">Billboards are logged on the last day of each quarter (31 May, 31 August, 30 November).</p>}
-      <StationBars rows={withCount(MEDIA.billboards)} metric={billboardMetric} />
-      </>)}
+      <StationBars rows={MEDIA.billboards} metric={billboardMetric} />
+      </div>)}
       </>)}
     </SectionCard>
   );

@@ -1,8 +1,9 @@
 'use client';
 
 import { Alert, Button, Spinner } from 'react-bootstrap';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/useCleanCooking';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useIsFetching } from '@tanstack/react-query';
+import { cleanCookingKeys, useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/useCleanCooking';
 import { epcSalesSeries, marketLabel, summarizeMarketFigures } from '@/lib/cleanCooking/marketDomain';
 import { marketFiguresIn } from '@/lib/cleanCooking/period';
 import { TRAINING_SOURCE, summarizeTraining, trainingChartRows } from '@/lib/cleanCooking/trainingFigures';
@@ -13,6 +14,7 @@ import { AllTimeTag, PartlyNote } from './PeriodPicker';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import { CollapseControls, CollapseProvider } from '@/components/ui/Collapsible';
+import { stackTotal } from '@/components/ui/stackTotal';
 import EmptyState from '@/components/ui/EmptyState';
 import { FIELD_OPTIONS } from '@/lib/cleanCooking/fieldOptions';
 import styles from './CleanCooking.module.css';
@@ -25,8 +27,11 @@ const SECONDARY = '#14B8A6';
 const TRAINED_BLUE = '#1F6FB2';
 const TRAINED_GREEN = '#16A34A';
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
+// The number on each bar, so printed charts can be read without hovering.
+const ON_BAR = { fontSize: 11, fill: '#17262D', fontWeight: 600 };
 
 const TRAINING = summarizeTraining();
+const TRAINED = ['trainedByNrep', 'trainedByTots'];
 const TRAINING_ROWS = trainingChartRows();
 
 function TrainingTooltip({ active, payload, label }) {
@@ -45,14 +50,20 @@ function TrainingChart() {
   return (
     <div className={styles.chartBoxTall}>
       <ResponsiveContainer>
-        <BarChart data={TRAINING_ROWS} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
+        <BarChart data={TRAINING_ROWS} layout="vertical" margin={{ top: 4, right: 48, bottom: 4, left: 8 }}>
           <CartesianGrid horizontal={false} stroke="#E6EEF1" />
           <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} />
           <YAxis type="category" dataKey="location" width={90} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
           <Tooltip content={<TrainingTooltip />} cursor={{ fill: 'rgba(31,111,178,0.06)' }} />
           <Legend verticalAlign="top" align="left" iconType="square" wrapperStyle={{ fontSize: 13, paddingBottom: 8 }} />
-          <Bar dataKey="trainedByNrep" name="Trained by NREP (ToTs)" stackId="t" fill={TRAINED_BLUE} stroke={TRAINED_BLUE} maxBarSize={22} />
-          <Bar dataKey="trainedByTots" name="Trained by champions, not NREP" stackId="t" fill={TRAINED_GREEN} stroke={TRAINED_GREEN} radius={[0, 4, 4, 0]} maxBarSize={22} />
+          <Bar dataKey="trainedByNrep" name="Trained by NREP (ToTs)" stackId="t" fill={TRAINED_BLUE} stroke={TRAINED_BLUE} maxBarSize={22} isAnimationActive={false}>
+            <LabelList dataKey="trainedByNrep" position="center" style={{ ...ON_BAR, fill: '#fff' }} />
+            <LabelList valueAccessor={stackTotal(TRAINED, 'trainedByNrep', 'total')} position="right" style={ON_BAR} />
+          </Bar>
+          <Bar dataKey="trainedByTots" name="Trained by champions, not NREP" stackId="t" fill={TRAINED_GREEN} stroke={TRAINED_GREEN} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
+            <LabelList dataKey="trainedByTots" position="center" formatter={(v) => v || ''} style={{ ...ON_BAR, fill: '#fff' }} />
+            <LabelList valueAccessor={stackTotal(TRAINED, 'trainedByTots', 'total')} position="right" style={ON_BAR} />
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -73,12 +84,13 @@ function HorizontalBars({ data, labelKey, height, unit }) {
   return (
     <div className={height === 'tall' ? styles.chartBoxTall : styles.chartBox}>
       <ResponsiveContainer>
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 56, bottom: 4, left: 8 }}>
           <CartesianGrid horizontal={false} stroke="#E6EEF1" />
           <XAxis type="number" tickFormatter={fmt} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} />
           <YAxis type="category" dataKey={labelKey} width={170} tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} interval={0} />
           <Tooltip content={<QuantityTooltip unit={unit} />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-          <Bar dataKey="quantity" radius={[0, 4, 4, 0]} maxBarSize={22}>
+          <Bar dataKey="quantity" radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
+            <LabelList dataKey="quantity" position="right" formatter={fmt} style={ON_BAR} />
             {data.map((entry, index) => <Cell key={entry[labelKey]} fill={index === 0 ? PRIMARY : SECONDARY} />)}
           </Bar>
         </BarChart>
@@ -93,7 +105,7 @@ function ColumnBars({ data, labelKey }) {
   return (
     <div className={styles.chartBox}>
       <ResponsiveContainer>
-        <BarChart data={data} margin={{ top: 8, right: 8, bottom: crowded ? 8 : 4, left: 0 }}>
+        <BarChart data={data} margin={{ top: 20, right: 8, bottom: crowded ? 8 : 4, left: 0 }}>
           <CartesianGrid vertical={false} stroke="#E6EEF1" />
           <XAxis
             dataKey={labelKey}
@@ -107,16 +119,19 @@ function ColumnBars({ data, labelKey }) {
           />
           <YAxis tickFormatter={fmt} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} width={56} />
           <Tooltip content={<QuantityTooltip />} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-          <Bar dataKey="quantity" fill={SECONDARY} radius={[4, 4, 0, 0]} maxBarSize={48} />
+          <Bar dataKey="quantity" fill={SECONDARY} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
+            <LabelList dataKey="quantity" position="top" formatter={fmt} style={ON_BAR} />
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-export default function CleanCookingDashboard({ projectId, period, periodPicker, onNavigate }) {
+export default function CleanCookingDashboard({ projectId, projectCode, period, periodPicker, onNavigate }) {
   const { data, isLoading, error, isPlaceholderData } = useCleanCookingSummary(projectId, period);
   const market = useCleanCookingMarketFigures(projectId);
+  const loading = useIsFetching({ queryKey: cleanCookingKeys.all(projectId) }) > 0;
 
   if (isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (error) return <Alert variant="warning">{error.message}</Alert>;
@@ -140,7 +155,13 @@ export default function CleanCookingDashboard({ projectId, period, periodPicker,
   return (
     <CollapseProvider storageKey={`cc-dashboard-${projectId}`}>
     <div id="cc-dashboard">
-      <div className={styles.topBar}>{periodPicker}<CollapseControls rootId="cc-dashboard" /></div>
+      <div className={styles.topBar}>{periodPicker}<CollapseControls
+        rootId="cc-dashboard"
+        title={`Clean Cooking dashboard${projectCode ? ` · ${projectCode}` : ''}`}
+        subtitle={`Period: ${period ? period.label : 'All time'}`}
+        fileName={`Clean Cooking dashboard - ${(period ? period.label : 'All time').replace(/[–/]/g, '-')}.pdf`}
+        disabled={loading}
+      /></div>
       <div className={isPlaceholderData ? styles.refreshing : undefined}>
       <div className="row g-3 mb-3">
         <div className="col-sm-6 col-xl-3">
@@ -190,8 +211,10 @@ export default function CleanCookingDashboard({ projectId, period, periodPicker,
             <MetricCard label="Community trainings held" value={fmt(TRAINING.trainings)} hint="So far, November 2026" icon="bi-calendar-check" />
           </div>
         </div>
-        <div className="small fw-bold text-muted text-uppercase mb-2">By location</div>
-        <TrainingChart />
+        <div className="print-block">
+          <div className="small fw-bold text-muted text-uppercase mb-2">By location</div>
+          <TrainingChart />
+        </div>
       </SectionCard>
 
       <PeopleReached projectId={projectId} period={period} onNavigate={onNavigate} />

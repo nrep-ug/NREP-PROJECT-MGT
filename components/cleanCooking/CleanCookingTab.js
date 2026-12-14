@@ -113,7 +113,7 @@ export default function CleanCookingTab({ project, user, showToast }) {
       </div>
 
       {section !== 'dashboard' && <div className={styles.topBar}>{picker}</div>}
-      {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} period={period} periodPicker={picker} onNavigate={setSection} />}
+      {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} projectCode={project.code} period={period} periodPicker={picker} onNavigate={setSection} />}
       {section === 'participants' && <ParticipantsPanel projectId={project.$id} period={period} userId={user?.authUser?.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
       {section === 'field' && <FieldReportsPanel projectId={project.$id} period={period} access={access} showToast={showToast} />}
       {section === 'figures' && <MarketFiguresPanel projectId={project.$id} period={period} />}

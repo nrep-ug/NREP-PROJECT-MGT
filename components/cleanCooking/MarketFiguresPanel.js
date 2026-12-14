@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Alert, Spinner } from 'react-bootstrap';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCleanCookingMarketFigures, useCleanCookingSummary } from '@/hooks/useCleanCooking';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
@@ -76,12 +76,14 @@ function EventCounts({ rows }) {
     <>
       <div className={styles.chartBox}>
         <ResponsiveContainer>
-          <BarChart data={byMonth} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
+          <BarChart data={byMonth} margin={{ top: 20, right: 8, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} stroke="#E6EEF1" />
             <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#17262D' }} axisLine={false} tickLine={false} />
             <YAxis tickFormatter={fmt} tick={{ fontSize: 12, fill: '#667982' }} axisLine={false} tickLine={false} width={56} />
             <Tooltip formatter={(v) => [`${fmt(v)} EPCs`, 'Counted at events']} cursor={{ fill: 'rgba(20,184,166,0.08)' }} />
-            <Bar dataKey="quantity" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={44} />
+            <Bar dataKey="quantity" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+              <LabelList dataKey="quantity" position="top" formatter={fmt} style={{ fontSize: 11, fill: '#17262D', fontWeight: 600 }} />
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
