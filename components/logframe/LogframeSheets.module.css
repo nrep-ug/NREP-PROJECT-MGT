@@ -69,3 +69,5 @@
 .sheet tr.groupRow > td.money { font-weight: 700; }
 .sheet tr[data-level='goal'] > td.over,
 .sheet tr[data-level='pathway'] > td.over { color: #FCA5A5; }
+/* An activity's own total under its budget lines. */
+.sheet tr.activityTotal > td { font-weight: 700; background: #F3F8F8; }

@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import { Form } from 'react-bootstrap';
-import { LEVEL_LABELS, STATUSES, STATUS_LABELS, parseBudgetLines } from '@/lib/logframe/logframeDomain';
+import { LEVEL_LABELS, STATUSES, STATUS_LABELS, budgetLinesWithActuals, parseBudgetLines } from '@/lib/logframe/logframeDomain';
 import { StatusBar } from './LogframeOverview';
 import StatusPin, { statusColor } from './StatusPin';
 import styles from './LogframeSheets.module.css';
@@ -163,8 +163,8 @@ function VarianceCell({ byCurrency, single, rowSpan }) {
  * The detailed budget sheet: Activities | Details | Quantity | Frequency |
  * No. of people | Unit cost | Total | Budget heading | Actual | Variance,
  * with the activity cell merged over its lines and a sub-total after each
- * outcome. Actual is approved spending in Finance, per activity (payments are
- * not recorded against single budget lines); Variance = budget − actual.
+ * outcome. Actual is approved spending in Finance: per budget line when the
+ * payment named the line, otherwise on the activity; Variance = budget − actual.
  * filtered: totals cover whole outcomes, so they are left out while searching.
  */
 export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, savingId, outside }) {
@@ -206,30 +206,48 @@ export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, s
         </Fragment>
       );
     }
-    const lines = parseBudgetLines(n);
-    const notes = (n.description || '').split('\n').filter(Boolean).map((detail) => ({ detail, note: true }));
-    let body = [...lines, ...notes];
-    if (!lines.length && n.budgetAmount) body = [{ detail: n.resources || '', total: n.budgetAmount, heading: '' }, ...notes];
-    if (!body.length) body = [{ detail: '', note: true }];
-    return body.map((l, i) => (
-      <tr key={`${n.code}-${i}`} data-level="activity" data-first={i === 0 || undefined}>
-        {i === 0 && <th scope="rowgroup" rowSpan={body.length} className={styles.activityCell}><b>{labelOf(n)} {n.code}:</b> {n.title}</th>}
-        <td className={l.note ? styles.note : undefined}>{l.detail}</td>
-        {withUnits && (
-          <>
-            <td className={styles.qty}>{l.quantity ? number(l.quantity) : ''}</td>
-            <td className={styles.qty}>{l.frequency ? number(l.frequency) : ''}</td>
-            <td className={styles.qty}>{l.people ? number(l.people) : ''}</td>
-            <td className={styles.money}>{l.unitCost ? money(l.unitCost) : ''}</td>
-          </>
-        )}
-        <td className={styles.money}>{l.total ? amounts({ [n.budgetCurrency]: l.total }, single) : ''}</td>
-        {withHeading && <td>{l.heading}</td>}
-        {i === 0 && <td rowSpan={body.length} className={styles.money}>{amounts(n.actualByCurrency, single) || (n.budgetAmount ? '0.00' : '')}</td>}
-        {i === 0 && <VarianceCell rowSpan={body.length} byCurrency={n.varianceByCurrency} single={single} />}
-        {i === 0 && <td rowSpan={body.length} className={styles.statusCol}><StatusCell node={n} canEditStatus={canEditStatus} onStatus={onStatus} savingId={savingId} /></td>}
-      </tr>
-    ));
+    // Each budget line has its own actual (payments that named it) and variance;
+    // spending that named no line shows on its own row; activities with more
+    // than one row end with their total, actual and variance.
+    const { lines, unassigned } = budgetLinesWithActuals(n);
+    const one = (amount) => (amount || amount === 0 ? amounts({ [n.budgetCurrency]: amount }, single) : '');
+    const notes = (n.description || '').split('\n').filter(Boolean).map((detail) => ({ kind: 'note', detail }));
+    let body = lines.map((l) => ({ kind: 'line', ...l }));
+    if (unassigned) body.push({ kind: 'unassigned', detail: 'Spent on the activity, not assigned to a budget line', actual: unassigned });
+    if (lines.length > 1 || unassigned) body.push({ kind: 'total', detail: `Total for activity ${n.code}` });
+    if (!lines.length && n.budgetAmount) body = [{ kind: 'single', detail: n.resources || '', total: n.budgetAmount }];
+    body = [...body, ...notes];
+    if (!body.length) body = [{ kind: 'note', detail: '' }];
+    const money3 = (l) => {
+      if (l.kind === 'line') return [one(l.actual), <VarianceCell key="v" byCurrency={{ [n.budgetCurrency]: l.variance }} single={single} />];
+      if (l.kind === 'unassigned') return [one(l.actual), <td key="v" />];
+      if (l.kind === 'total' || l.kind === 'single') {
+        return [amounts(n.actualByCurrency, single) || '0.00', <VarianceCell key="v" byCurrency={n.varianceByCurrency} single={single} />];
+      }
+      return ['', <td key="v" />];
+    };
+    return body.map((l, i) => {
+      const [actual, variance] = money3(l);
+      return (
+        <tr key={`${n.code}-${i}`} data-level="activity" data-first={i === 0 || undefined} className={l.kind === 'total' ? styles.activityTotal : undefined}>
+          {i === 0 && <th scope="rowgroup" rowSpan={body.length} className={styles.activityCell}><b>{labelOf(n)} {n.code}:</b> {n.title}</th>}
+          <td className={l.kind === 'note' || l.kind === 'unassigned' ? styles.note : undefined}>{l.detail}</td>
+          {withUnits && (
+            <>
+              <td className={styles.qty}>{l.quantity ? number(l.quantity) : ''}</td>
+              <td className={styles.qty}>{l.frequency ? number(l.frequency) : ''}</td>
+              <td className={styles.qty}>{l.people ? number(l.people) : ''}</td>
+              <td className={styles.money}>{l.unitCost ? money(l.unitCost) : ''}</td>
+            </>
+          )}
+          <td className={styles.money}>{l.kind === 'total' ? amounts(n.budgetByCurrency, single) : l.total ? one(l.total) : ''}</td>
+          {withHeading && <td>{l.heading || ''}</td>}
+          <td className={styles.money}>{actual}</td>
+          {variance}
+          {i === 0 && <td rowSpan={body.length} className={styles.statusCol}><StatusCell node={n} canEditStatus={canEditStatus} onStatus={onStatus} savingId={savingId} /></td>}
+        </tr>
+      );
+    });
   };
 
   return (

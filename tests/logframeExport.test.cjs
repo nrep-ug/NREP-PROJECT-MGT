@@ -9,7 +9,7 @@ const items = [
   {
     $id: 'x', code: '1.1.1', parentCode: '1.1', level: 'activity', title: 'Train champions', status: 'postponed',
     budgetAmount: 300, budgetCurrency: 'GBP', resources: 'Venue: 2 × 1 × 1 × 100 = GBP 200 (Hire)\nTransport: GBP 100',
-    plannedMonths: ['2025-06', '2025-08'], actualByCurrency: { GBP: 350 },
+    plannedMonths: ['2025-06', '2025-08'], actualByCurrency: { GBP: 350 }, lineActuals: { Venue: { GBP: 250 } },
   },
 ];
 
@@ -40,6 +40,7 @@ test('budget lines appear under their activity in the detailed budget', () => {
   const budget = logframeSheets({ tree, canViewBudget: true })[2].rows;
   const at = budget.findIndex((r) => r[0] === '1.1.1');
   assert.equal(budget[at][2], 'Activity total');
-  assert.deepEqual(budget[at + 1].slice(2, 9), ['Venue', 2, 1, 1, 100, 200, 'Hire']);
-  assert.deepEqual(budget[at + 2].slice(2, 9), ['Transport', '', '', '', '', 100, '']);
+  assert.deepEqual(budget[at + 1].slice(2, 11), ['Venue', 2, 1, 1, 100, 200, 'Hire', 250, -50]);
+  assert.deepEqual(budget[at + 2].slice(2, 11), ['Transport', '', '', '', '', 100, '', 0, 100]);
+  assert.deepEqual(budget[at + 3].slice(2, 11), ['Spent on the activity, not assigned to a budget line', '', '', '', '', '', '', 100, '']);
 });

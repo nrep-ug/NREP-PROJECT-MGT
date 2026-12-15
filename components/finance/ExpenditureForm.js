@@ -10,6 +10,7 @@ const PAYMENT_METHODS = ['bank_transfer', 'mobile_money', 'cash', 'cheque', 'car
 export default function ExpenditureForm({ project, budgetLines = [], staff = [], initialValue = null, onSubmit, submitting, onCancel }) {
   const [form, setForm] = useState({
     budgetLineId: initialValue?.budgetLineId || '',
+    budgetItem: initialValue?.budgetItem || '',
     amount: initialValue?.amount || '',
     expenseDate: initialValue?.expenseDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
     category: initialValue?.category || 'other',
@@ -21,6 +22,8 @@ export default function ExpenditureForm({ project, budgetLines = [], staff = [],
   });
   const [error, setError] = useState('');
   const approvedLines = useMemo(() => budgetLines.filter((line) => line.status === 'approved'), [budgetLines]);
+  // The chosen activity's detailed budget lines (from the logframe), if it has any.
+  const budgetItems = approvedLines.find((line) => line.$id === form.budgetLineId)?.budgetItems || [];
 
   const submit = (event) => {
     event.preventDefault();
@@ -45,7 +48,7 @@ export default function ExpenditureForm({ project, budgetLines = [], staff = [],
       {error && <Alert variant="danger">{error}</Alert>}
       <Form.Group className="mb-3">
         <Form.Label>Activity budget *</Form.Label>
-        <Form.Select value={form.budgetLineId} onChange={(event) => setForm({ ...form, budgetLineId: event.target.value })} required>
+        <Form.Select value={form.budgetLineId} onChange={(event) => setForm({ ...form, budgetLineId: event.target.value, budgetItem: '' })} required>
           <option value="">Choose an activity</option>
           {approvedLines.map((line) => (
             <option key={line.$id} value={line.$id}>
@@ -54,6 +57,16 @@ export default function ExpenditureForm({ project, budgetLines = [], staff = [],
           ))}
         </Form.Select>
       </Form.Group>
+      {budgetItems.length > 0 && (
+        <Form.Group className="mb-3" controlId="expense-budget-item">
+          <Form.Label>Budget item</Form.Label>
+          <Form.Select value={form.budgetItem} onChange={(event) => setForm({ ...form, budgetItem: event.target.value })}>
+            <option value="">Whole activity (more than one item)</option>
+            {budgetItems.map((item) => <option key={item} value={item}>{item}</option>)}
+          </Form.Select>
+          <Form.Text>The line of the activity&apos;s detailed budget this payment is for. It shows as that line&apos;s actual in the logframe.</Form.Text>
+        </Form.Group>
+      )}
       <div className="row g-3 mb-3">
         <div className="col-md-6">
           <Form.Label>Amount ({project.budgetCurrency}) *</Form.Label>

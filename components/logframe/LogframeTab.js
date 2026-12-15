@@ -279,7 +279,14 @@ export default function LogframeTab({ project, showToast }) {
             ) : view === 'workplan' ? (
               <WorkplanSheet tree={filtered} items={data.items} indicators={data.indicators} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
             ) : (
+              <>
+              <p className="small text-muted mb-2">
+                <i className="bi bi-info-circle me-1" aria-hidden="true" />
+                Actual fills itself from approved payments in Finance, per budget line when the payment names its line.
+                {' '}<a href={`/finance/budgets?projectId=${encodeURIComponent(projectId)}&fromLogframe=1`}>Create Finance budgets from the logframe</a>
+              </p>
               <BudgetSheet tree={filtered} totals={t} outside={data.spendOutsideLogframe} filtered={Boolean(search || statusFilter)} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
+              </>
             )}
           </SectionCard>
 

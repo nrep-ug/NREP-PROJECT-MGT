@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { actualsByItem } = require('../lib/logframe/actuals');
-const { summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
+const { budgetLinesWithActuals, summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
 
 const line = (id, activityId, currency = 'GBP', extra = {}) => ({ $id: id, activityId, currency, status: 'approved', originalAmount: 1000, ...extra });
 const spend = (budgetLineId, amount, status = 'approved') => ({ budgetLineId, amount, status, currency: 'GBP' });
@@ -18,6 +18,34 @@ test('approved payments count towards the logframe activity their project activi
   });
   assert.deepEqual(result.byItem, { item1: { GBP: 125.5 } });
   assert.deepEqual(result.unlinked, { GBP: 100 });
+});
+
+test('payments that name a budget item add up per line', () => {
+  const result = actualsByItem({
+    activities: [{ $id: 'a1', logframeItemId: 'item1' }],
+    budgetLines: [line('L1', 'a1')],
+    expenditures: [
+      { ...spend('L1', 100), budgetItem: 'Perdiem' },
+      { ...spend('L1', 40), budgetItem: 'Perdiem' },
+      { ...spend('L1', 60), budgetItem: 'Tablets' },
+      { ...spend('L1', 999, 'submitted'), budgetItem: 'Tablets' },
+      spend('L1', 25),
+    ],
+  });
+  assert.deepEqual(result.byItem, { item1: { GBP: 225 } });
+  assert.deepEqual(result.byItemLine, { item1: { Perdiem: { GBP: 140 }, Tablets: { GBP: 60 } } });
+});
+
+test('each budget line has its own actual and variance; the rest is not assigned to a line', () => {
+  const item = {
+    budgetAmount: 1500, budgetCurrency: 'GBP',
+    resources: 'Perdiem: GBP 1,000 (COA 55102)\nTablets: GBP 500 (COA 12406)',
+    actualByCurrency: { GBP: 1300 }, lineActuals: { Perdiem: { GBP: 1100 }, Tablets: { GBP: 50 } },
+  };
+  const { lines, unassigned } = budgetLinesWithActuals(item);
+  assert.deepEqual(lines.map((l) => [l.detail, l.total, l.actual, l.variance]), [['Perdiem', 1000, 1100, -100], ['Tablets', 500, 50, 450]]);
+  assert.equal(unassigned, 150);
+  assert.deepEqual(budgetLinesWithActuals({ budgetAmount: 5, budgetCurrency: 'GBP', resources: 'Facilitators' }), { lines: [], unassigned: 0 });
 });
 
 test('actuals roll up like budgets and variance is budget minus actual', () => {
