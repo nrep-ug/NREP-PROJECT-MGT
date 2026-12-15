@@ -29,9 +29,27 @@ function spanText(node) {
   return `${month(span.start, !sameYear)} – ${month(span.end)}`;
 }
 
+const day = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const peopleIn = (events) => events.reduce((sum, e) => sum + e.people, 0);
+
+/** The participant-log events held under an activity, oldest first. */
+function EventList({ events }) {
+  return (
+    <ul className={styles.eventList}>
+      {events.map((e) => (
+        <li key={e.$id}>
+          <span className={styles.eventDate}>{day(e.date)}</span> {e.title}{e.district && !e.title.includes(e.district) ? `, ${e.district}` : ''}
+          {' '}· {e.people.toLocaleString('en-GB')} people{e.partner ? ' · partner event' : ''}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The longer text behind a row, shown only when someone asks for it. */
 function detailsOf(node) {
   return [
+    ['Events in the participant log', node.events?.length ? <EventList events={node.events} /> : null],
     ['Description', node.description],
     ['Deliverable', node.deliverable],
     ['Partners', node.partners],
@@ -108,6 +126,12 @@ export default function LogframeMatrix({ projectId, tree, items, indicators, can
           </td>
           <th scope="row">
             <span className={styles.title}>{node.title}</span>
+            {node.events?.length > 0 && (
+              <span className={styles.eventCount}>
+                <i className="bi bi-people me-1" aria-hidden="true" />
+                {node.events.length} {node.events.length === 1 ? 'event' : 'events'} · {peopleIn(node.events).toLocaleString('en-GB')} people
+              </span>
+            )}
             {node.activityId && <Link className={styles.open} href={`/projects/${projectId}/milestones/${node.activityId}`}>Open activity</Link>}
             {details.length > 0 && (
               <button type="button" className={styles.more} aria-expanded={isOpen} onClick={() => toggle(node.code)}>

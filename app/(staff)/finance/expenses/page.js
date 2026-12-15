@@ -48,6 +48,8 @@ function FinanceExpensesContent() {
   const status = searchParams.get('status') || '';
   const from = searchParams.get('from') || '';
   const to = searchParams.get('to') || '';
+  // ?open=<id>: show that payment straight away (e.g. after recording it from the Detailed budget).
+  const openId = searchParams.get('open') || '';
 
   const setParam = useCallback((key, value) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -79,12 +81,14 @@ function FinanceExpensesContent() {
       if (!summaryResponse.ok) throw new Error(summaryData.error || 'Activity budgets could not be loaded.');
       setExpenses(expenseData.expenditures || []);
       setBudgetLines(summaryData.activities || []);
+      const opened = openId && (expenseData.expenditures || []).find((expense) => expense.$id === openId);
+      if (opened) setDetailExpense(opened);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setLoading(false);
     }
-  }, [projectId, activityId, category, status, from, to]);
+  }, [projectId, activityId, category, status, from, to, openId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -193,12 +197,12 @@ function FinanceExpensesContent() {
         <Modal.Body>{project && <ExpenditureForm project={project} budgetLines={budgetLines} staff={finance.staff} initialValue={formExpense || null} onSubmit={saveExpense} onCancel={() => setFormExpense(undefined)} submitting={submitting} />}</Modal.Body>
       </Modal>
 
-      <Modal show={Boolean(detailExpense)} onHide={() => setDetailExpense(null)} size="lg" centered scrollable>
+      <Modal show={Boolean(detailExpense)} onHide={() => { setDetailExpense(null); if (openId) setParam('open', ''); }} size="lg" centered scrollable>
         <Modal.Header closeButton><Modal.Title>Expense details</Modal.Title></Modal.Header>
         <Modal.Body>{detailExpense && <>
           <div className="d-flex justify-content-between align-items-start gap-3 mb-4"><div><h5 className="mb-1">{detailExpense.description}</h5><div className="text-muted">{detailExpense.activityCode ? `${detailExpense.activityCode} · ` : ''}{detailExpense.activityName}</div></div><StatusBadge status={detailExpense.status} /></div>
           <div className="row g-3 mb-4">
-            {[['Amount', formatCurrency(detailExpense.amount, detailExpense.currency)],['Date', formatFinanceDate(detailExpense.expenseDate)],['Payee', detailExpense.payee],['Responsible staff', detailExpense.responsibleStaffName],['Category', titleCase(detailExpense.category)],['Payment method', titleCase(detailExpense.paymentMethod)],['Reference', detailExpense.referenceNumber || '—'],['Entered by', detailExpense.createdByName]].map(([label, value]) => <div className="col-sm-6" key={label}><small className="text-muted d-block">{label}</small><strong>{value}</strong></div>)}
+            {[['Amount', formatCurrency(detailExpense.amount, detailExpense.currency)],['Date', formatFinanceDate(detailExpense.expenseDate)],['Payee', detailExpense.payee],['Responsible staff', detailExpense.responsibleStaffName],['Budget item', detailExpense.budgetItem ? (budgetLines.find((line) => line.$id === detailExpense.budgetLineId)?.budgetItems || []).find((item) => item.key === detailExpense.budgetItem)?.label || 'A line no longer in the logframe' : 'Whole activity'],['Category', titleCase(detailExpense.category)],['Payment method', titleCase(detailExpense.paymentMethod)],['Reference', detailExpense.referenceNumber || '—'],['Entered by', detailExpense.createdByName]].map(([label, value]) => <div className="col-sm-6" key={label}><small className="text-muted d-block">{label}</small><strong>{value}</strong></div>)}
           </div>
           {detailExpense.reviewerComment && <Alert variant={detailExpense.status === 'rejected' ? 'danger' : 'info'}><strong>Reviewer comment:</strong> {detailExpense.reviewerComment}</Alert>}
           <ExpenseEvidencePanel approvers={finance.approvers} expense={detailExpense} canEdit={finance.actor.canEdit && detailExpense.createdBy === finance.actor.accountId && ['draft','returned'].includes(detailExpense.status)} notify={showToast} onChanged={(updated) => { setDetailExpense(updated); load(); }} />

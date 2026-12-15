@@ -73,8 +73,11 @@ test('summary keeps NREP and partner events apart and puts unrecorded people in 
   assert.equal(thirdParty.age.notRecorded, 6000);
 });
 
-test('new events must name their project activity; imports need not', () => {
-  assert.throws(() => validateParticipantEvent(base, { requireActivity: true }), /project activity/);
+test('new events must name their activity (logframe code or project activity); imports need not', () => {
+  assert.throws(() => validateParticipantEvent(base, { requireActivity: true }), /activity this event/);
+  assert.equal(validateParticipantEvent({ ...base, logframeCode: ' 2.4.1.1 ' }, { requireActivity: true }).record.logframeCode, '2.4.1.1');
+  assert.throws(() => validateParticipantEvent({ ...base, logframeCode: '2.4; drop' }), /logframe code/);
+  assert.equal(validateParticipantEvent(base).record.logframeCode, null);
   assert.equal(validateParticipantEvent({ ...base, activityId: 'act1' }, { requireActivity: true }).record.activityId, 'act1');
   assert.equal(validateParticipantEvent(base).record.activityId, null);
 });

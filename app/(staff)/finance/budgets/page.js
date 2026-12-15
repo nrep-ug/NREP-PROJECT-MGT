@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Form, Modal, Spinner, Table } from 'react-bootstrap';
 import AppLayout from '@/components/AppLayout';
 import BudgetLineForm from '@/components/finance/BudgetLineForm';
+import LogframeBudgetSetup from '@/components/finance/LogframeBudgetSetup';
 import BudgetProposalDetail from '@/components/finance/BudgetProposalDetail';
 import ActivityStructureManager from '@/components/finance/ActivityStructureManager';
 import FinanceWorkspace from '@/components/finance/FinanceWorkspace';
@@ -36,6 +37,8 @@ function ActivityBudgetsContent() {
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [showStructure, setShowStructure] = useState(false);
+  // Opened from the logframe's Detailed budget with ?fromLogframe=1.
+  const [showFromLogframe, setShowFromLogframe] = useState(() => searchParams.get('fromLogframe') === '1');
   const [varianceLine, setVarianceLine] = useState(null);
   const [varianceSubmitting, setVarianceSubmitting] = useState(false);
   const [detailLine, setDetailLine] = useState(null);
@@ -159,9 +162,19 @@ function ActivityBudgetsContent() {
       active="budgets"
       title="Activity Budgets"
       description="Preserve original approved allocations and derive transfers, revised budget, approved spend, balance, and utilisation."
-      actions={<>{project?.canConfigureActivities && <Button variant="secondary" onClick={() => setShowStructure(true)}><i className="bi bi-diagram-3 me-1" />Activity codes</Button>}{finance.actor.canEdit && <Button onClick={() => { setEditing(null); setShowForm(true); }} disabled={!project}><i className="bi bi-plus-lg me-1" />New activity budget</Button>}</>}
+      actions={<>{project?.canConfigureActivities && <Button variant="secondary" onClick={() => setShowStructure(true)}><i className="bi bi-diagram-3 me-1" />Activity codes</Button>}{(finance.actor.canEdit || project?.canProposeBudget) && <Button variant="secondary" onClick={() => setShowFromLogframe(true)} disabled={!project}><i className="bi bi-diagram-3-fill me-1" />From the logframe</Button>}{finance.actor.canEdit && <Button onClick={() => { setEditing(null); setShowForm(true); }} disabled={!project}><i className="bi bi-plus-lg me-1" />New activity budget</Button>}</>}
     >
       <Toast toast={toast} onClose={hideToast} />
+      {(finance.actor.canEdit || project?.canProposeBudget) && (
+        <LogframeBudgetSetup
+          show={showFromLogframe && Boolean(project)}
+          onHide={() => { setShowFromLogframe(false); setParam('fromLogframe', ''); }}
+          project={project}
+          approvers={finance.approvers}
+          accountId={finance.actor.accountId}
+          onDone={load}
+        />
+      )}
       <div className={financeStyles.filterBar}>
         <div className={financeStyles.filterWide}>
           <Form.Label className="small fw-semibold">Project</Form.Label>

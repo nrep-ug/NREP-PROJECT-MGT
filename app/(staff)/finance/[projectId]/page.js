@@ -67,7 +67,10 @@ function ProjectFinanceContent({ params }) {
       back={{ href: '/finance', label: 'Back to Finance overview (all projects)' }}
       title={summary?.project?.name || 'Project Finance'}
       description={summary?.project?.code}
-      actions={<Link href={`/projects/${projectId}`} className="btn btn-secondary"><i className="bi bi-folder2-open me-1" />Project detail</Link>}
+      actions={<>
+        <Link href={`/finance/${projectId}/budget`} className="btn btn-primary"><i className="bi bi-table me-1" />Detailed budget</Link>
+        <Link href={`/projects/${projectId}`} className="btn btn-secondary"><i className="bi bi-folder2-open me-1" />Project detail</Link>
+      </>}
     >
       {error && <Alert variant="danger">{error}</Alert>}
       {loading || !summary ? <div className="text-center py-5"><Spinner animation="border" /></div> : <>

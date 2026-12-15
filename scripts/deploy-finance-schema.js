@@ -5,8 +5,9 @@
  * Additive-only Finance schema deployment.
  *
  * The default invocation is a read-only plan. Pass --apply to create only
- * missing Finance collections, attributes, and indexes. This utility contains
- * no update or delete calls and refuses incompatible existing definitions.
+ * missing Finance collections, attributes, and indexes. Its only update call
+ * adds new values to an existing enum (existing values are always kept); it
+ * has no delete calls and refuses any other incompatible definition.
  */
 
 require('dotenv').config({ path: '.env.local' });
@@ -123,8 +124,10 @@ function assertCompatibleAttribute(collectionId, existing, spec) {
   if (spec.size && existing.size && Number(existing.size) !== Number(spec.size)) {
     issues.push(`size is ${existing.size}, expected ${spec.size}`);
   }
-  if (spec.type === 'enum' && existing.elements && !sameValues(existing.elements, spec.elements)) {
-    issues.push('enum values differ');
+  // New enum values may be added; removing one is refused.
+  const extendsEnum = spec.type === 'enum' && existing.elements && !sameValues(existing.elements, spec.elements);
+  if (extendsEnum && !existing.elements.every((value) => spec.elements.includes(value))) {
+    issues.push(`enum would lose values: ${existing.elements.filter((value) => !spec.elements.includes(value)).join(', ')}`);
   }
   if (spec.type === 'enum' && existing.format !== 'enum') {
     issues.push(`format is ${existing.format || 'unset'}, expected enum`);
@@ -137,6 +140,7 @@ function assertCompatibleAttribute(collectionId, existing, spec) {
   if (existing.status === 'failed' || existing.status === 'stuck') {
     throw new Error(`Attribute ${collectionId}.${spec.key} is ${existing.status}.`);
   }
+  return extendsEnum;
 }
 
 function assertCompatibleIndex(collectionId, existing, spec) {
@@ -160,6 +164,7 @@ async function inspectTarget(target) {
       collection: null,
       missingAttributes: [...target.attrs],
       missingIndexes: [...(target.indexes || [])],
+      extendedEnums: [],
     };
   }
 
@@ -180,11 +185,12 @@ async function inspectTarget(target) {
   const indexesByKey = new Map(indexes.map((index) => [index.key, index]));
   const missingAttributes = [];
   const missingIndexes = [];
+  const extendedEnums = [];
 
   for (const spec of target.attrs) {
     const existing = attributesByKey.get(spec.key);
     if (!existing) missingAttributes.push(spec);
-    else assertCompatibleAttribute(target.id, existing, spec);
+    else if (assertCompatibleAttribute(target.id, existing, spec)) extendedEnums.push({ spec, existing });
   }
   for (const spec of target.indexes || []) {
     const existing = indexesByKey.get(spec.key);
@@ -192,7 +198,7 @@ async function inspectTarget(target) {
     else assertCompatibleIndex(target.id, existing, spec);
   }
 
-  return { target, collection, missingAttributes, missingIndexes };
+  return { target, collection, missingAttributes, missingIndexes, extendedEnums };
 }
 
 async function inspectAll() {
@@ -210,10 +216,14 @@ function printPlan(inspected) {
     if (createCollection) actions.push('create collection (private, document security enabled)');
     if (item.missingAttributes.length) actions.push(`add ${item.missingAttributes.length} attributes`);
     if (item.missingIndexes.length) actions.push(`add ${item.missingIndexes.length} indexes`);
-    actionCount += Number(createCollection) + item.missingAttributes.length + item.missingIndexes.length;
+    if (item.extendedEnums.length) actions.push(`add values to ${item.extendedEnums.length} enum${item.extendedEnums.length === 1 ? '' : 's'}`);
+    actionCount += Number(createCollection) + item.missingAttributes.length + item.missingIndexes.length + item.extendedEnums.length;
     console.log(`- ${item.target.id}: ${actions.length ? actions.join(', ') : 'already compatible'}`);
     for (const spec of item.missingAttributes) console.log(`    attribute + ${spec.key}`);
     for (const spec of item.missingIndexes) console.log(`    index     + ${spec.key}`);
+    for (const { spec, existing } of item.extendedEnums) {
+      console.log(`    enum      ~ ${spec.key} + ${spec.elements.filter((value) => !existing.elements.includes(value)).join(', ')}`);
+    }
   }
   console.log(`Planned additive actions: ${actionCount}`);
   if (!APPLY && actionCount) console.log('No changes applied. Re-run with --apply after reviewing this plan.');
@@ -338,6 +348,20 @@ async function applyTarget(item) {
     console.log(`+ collection ${item.target.id}`);
   }
   for (const spec of item.missingAttributes) await createAttribute(item.target.id, spec);
+  for (const { spec, existing } of item.extendedEnums) {
+    // Keep every current value and the current required/default settings.
+    const elements = [...existing.elements, ...spec.elements.filter((value) => !existing.elements.includes(value))];
+    await databases.updateEnumAttribute(
+      DATABASE_ID,
+      item.target.id,
+      spec.key,
+      elements,
+      Boolean(existing.required),
+      existing.required ? undefined : (existing.default ?? null)
+    );
+    await waitForAttribute(item.target.id, spec.key);
+    console.log(`  ~ enum ${item.target.id}.${spec.key} now allows: ${elements.join(', ')}`);
+  }
   for (const spec of item.missingIndexes) {
     await databases.createIndex(
       DATABASE_ID,
@@ -366,7 +390,8 @@ async function run() {
     (total, item) => total
       + Number(!item.collection)
       + item.missingAttributes.length
-      + item.missingIndexes.length,
+      + item.missingIndexes.length
+      + item.extendedEnums.length,
     0
   );
   if (remaining !== 0) throw new Error(`Post-deployment verification found ${remaining} missing items.`);
