@@ -2,13 +2,13 @@
  * Participant log for a project (one record per engagement event).
  * GET:  events (with who entered them and whether the caller can edit them) +
  *       dashboard summary + which contexts the caller can add to
- * POST: add an event (form validation is strict; the project activity it
- *       delivered is required)
+ * POST: add an event (form validation is strict; the activity it delivered,
+ *       by logframe code or project activity, is required)
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, ccHandler, listAll, readBody } from '@/lib/cleanCooking/service';
 import { summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
-import { assertActivityInProject, assertCanAddParticipants, enteredByNames, getParticipantRights, participantFields } from '@/lib/cleanCooking/participants';
+import { assertActivityInProject, assertCanAddParticipants, enteredByNames, explainMissingLogframeColumn, getParticipantRights, linkLogframeActivity, participantFields } from '@/lib/cleanCooking/participants';
 
 export const GET = ccHandler('read', async ({ params, access, context }) => {
   let events;
@@ -37,7 +37,7 @@ export const GET = ccHandler('read', async ({ params, access, context }) => {
 });
 
 export const POST = ccHandler('contribute', async ({ request, context, params, access }) => {
-  const fields = participantFields(await readBody(request), { requireActivity: true });
+  const fields = await linkLogframeActivity(params.projectId, participantFields(await readBody(request), { requireActivity: true }));
   assertCanAddParticipants(await getParticipantRights({ access, context, projectId: params.projectId }), fields.context);
   await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.createDocument(DB_ID, CC.PARTICIPANT_EVENTS, ID.unique(), {
@@ -46,6 +46,6 @@ export const POST = ccHandler('contribute', async ({ request, context, params, a
     reviewStatus: 'ok',
     createdBy: context.accountId,
     updatedBy: context.accountId,
-  });
+  }).catch((error) => { throw explainMissingLogframeColumn(error); });
   return { event };
 }, { status: 201 });

@@ -9,7 +9,7 @@
  */
 import { adminDatabases, DB_ID } from '@/lib/appwriteAdmin';
 import { CC, ccHandler, getProjectDocument, HttpError, readBody } from '@/lib/cleanCooking/service';
-import { assertActivityInProject, assertCanAddParticipants, getParticipantRights, PARTICIPANT_EDITABLE_KEYS, participantFields } from '@/lib/cleanCooking/participants';
+import { assertActivityInProject, assertCanAddParticipants, explainMissingLogframeColumn, getParticipantRights, linkLogframeActivity, PARTICIPANT_EDITABLE_KEYS, participantFields } from '@/lib/cleanCooking/participants';
 
 export const PATCH = ccHandler('contribute', async ({ request, context, params, access }) => {
   const existing = await getProjectDocument(CC.PARTICIPANT_EVENTS, params.eventId, params.projectId, 'Event');
@@ -18,7 +18,11 @@ export const PATCH = ccHandler('contribute', async ({ request, context, params, 
   const body = await readBody(request);
   const merged = {};
   for (const key of PARTICIPANT_EDITABLE_KEYS) merged[key] = body[key] !== undefined ? body[key] : existing[key];
-  const fields = participantFields(merged, { requireActivity: Boolean(existing.activityId) || !existing.importKey });
+  const fields = await linkLogframeActivity(
+    params.projectId,
+    participantFields(merged, { requireActivity: Boolean(existing.activityId || existing.logframeCode) || !existing.importKey }),
+    existing
+  );
   if (fields.context !== existing.context) assertCanAddParticipants(rights, fields.context);
   if (fields.activityId !== existing.activityId) await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.updateDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId, {
@@ -26,7 +30,7 @@ export const PATCH = ccHandler('contribute', async ({ request, context, params, 
     reviewStatus: 'ok',
     reviewNotes: null,
     updatedBy: context.accountId,
-  });
+  }).catch((error) => { throw explainMissingLogframeColumn(error); });
   return { event };
 });
 

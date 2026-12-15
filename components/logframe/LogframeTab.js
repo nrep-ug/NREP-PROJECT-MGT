@@ -9,6 +9,8 @@ import { formatCurrency } from '@/lib/financeFormat';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
+import DownloadExcelButton, { excelFileName } from '@/components/ui/DownloadExcelButton';
+import { logframeSheets } from '@/lib/logframe/exportRows';
 import LogframeMatrix from './LogframeMatrix';
 import SetUpActivities from './SetUpActivities';
 import { ResultsOverview } from './LogframeOverview';
@@ -166,7 +168,8 @@ export default function LogframeTab({ project, showToast }) {
 
   const data = query.data;
   const tree = useMemo(() => data?.summary?.tree || [], [data]);
-  const itemised = useMemo(() => hasBudgetLines(data?.items || []), [data]);
+  // The detailed budget shows for itemised budgets, and for anyone who may see amounts when activities have budgets.
+  const itemised = useMemo(() => hasBudgetLines(data?.items || []) || Boolean(data?.canViewBudget && data.items.some((i) => i.budgetAmount)), [data]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q && !statusFilter) return tree;
@@ -242,7 +245,7 @@ export default function LogframeTab({ project, showToast }) {
           <SectionCard
             className="mb-3"
             title="Logframe"
-            description={view === 'matrix' ? 'What the project wants to achieve, how it is measured, and who does what. Read each row from left to right.' : `Laid out like the donor workbook.${data.canViewBudget ? ' Budgets add up from activities to outputs and outcomes.' : ''}`}
+            description={view === 'matrix' ? 'What the project wants to achieve, how it is measured, and who does what. Read each row from left to right.' : view === 'workplan' ? 'Laid out like the donor workbook, for the whole team. Amounts are in the detailed budget.' : 'Budgets add up from activities to outputs and outcomes. Actual is approved spending recorded in Finance.'}
             action={(
               <div className="d-flex flex-wrap justify-content-end gap-2">
                 {data.canEditStatus && activities > 0 && (
@@ -263,6 +266,10 @@ export default function LogframeTab({ project, showToast }) {
                 <option value="">All statuses</option>
                 {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
               </Form.Select>
+              <DownloadExcelButton
+                fileName={excelFileName(project?.name, 'logframe')}
+                getSheets={() => logframeSheets({ tree, indicators: data.indicators, canViewBudget: data.canViewBudget })}
+              />
               <Button size="sm" variant="link" onClick={downloadTemplate}>Template</Button>
             </div>
             {filtered.length === 0 ? (
@@ -270,9 +277,9 @@ export default function LogframeTab({ project, showToast }) {
             ) : view === 'matrix' ? (
               <LogframeMatrix projectId={projectId} tree={filtered} items={data.items} indicators={data.indicators} canViewBudget={data.canViewBudget} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
             ) : view === 'workplan' ? (
-              <WorkplanSheet tree={filtered} items={data.items} indicators={data.indicators} canViewBudget={data.canViewBudget} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
+              <WorkplanSheet tree={filtered} items={data.items} indicators={data.indicators} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
             ) : (
-              <BudgetSheet tree={filtered} totals={t} filtered={Boolean(search || statusFilter)} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
+              <BudgetSheet tree={filtered} totals={t} outside={data.spendOutsideLogframe} filtered={Boolean(search || statusFilter)} canEditStatus={data.canEditStatus} onStatus={onStatus} savingId={savingId} />
             )}
           </SectionCard>
 

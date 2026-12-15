@@ -6,9 +6,11 @@
  * is ticked "not recorded". Imported rows that didn't add up are flagged
  * "Needs review" until someone fixes and saves them.
  *
- * New events must name the project activity (Activity Schedules) they
- * delivered; imported history may be unlinked. Opening this panel with
- * `initialActivity` (from an activity page) starts a new event for it.
+ * New events must name the activity they delivered: in a project with a
+ * logframe, the logframe activity (outcome → output → activity, stored as its
+ * code); otherwise the project activity. Imported history may be unlinked.
+ * Opening this panel with `initialActivity` (from an activity page) starts a
+ * new event for it.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -20,6 +22,9 @@ import {
   useCleanCookingParticipants,
 } from '@/hooks/useCleanCooking';
 import { useProjectMilestones } from '@/hooks/useProjects';
+import { useLogframe } from '@/hooks/useLogframe';
+import LogframeActivityPicker from '@/components/logframe/LogframeActivityPicker';
+import DownloadExcelButton, { excelFileName } from '@/components/ui/DownloadExcelButton';
 import MetricCard from '@/components/ui/MetricCard';
 import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
@@ -35,7 +40,7 @@ const CONTEXT_SHORT = { humanitarian: 'Humanitarian', development: 'Development'
 const NUMBER_KEYS = ['exhibitionDays', 'total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
 const EMPTY = {
   source: 'nrep', engagementType: 'awareness_outreach', engagementOther: '', eventName: '', description: '',
-  activityDate: '', startDate: '', endDate: '', activityId: '', district: '', venue: '', context: 'development', responsiblePerson: '',
+  activityDate: '', startDate: '', endDate: '', activityId: '', logframeCode: '', district: '', venue: '', context: 'development', responsiblePerson: '',
   ageSplitEstimated: false, isExhibition: false, notRecorded: [],
   exhibitionDays: '',
   ...Object.fromEntries(NUMBER_KEYS.map((k) => [k, ''])),
@@ -132,7 +137,7 @@ function ActivityOptions({ activities, userId }) {
   );
 }
 
-function EventModal({ show, onHide, projectId, userId, event, preset, districts, activities, canAdd, showToast }) {
+function EventModal({ show, onHide, projectId, userId, event, preset, districts, activities, logframeItems, codeOf, canAdd, showToast }) {
   const mutation = useCleanCookingMutation(projectId);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
@@ -143,7 +148,8 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
   const blocked = !canAdd?.[form.context];
   const today = new Date().toISOString().slice(0, 10);
   // Imported history may stay unlinked; everything else needs an activity.
-  const activityRequired = !event || Boolean(event.activityId) || !event.importKey;
+  const activityRequired = !event || Boolean(event.activityId || event.logframeCode) || !event.importKey;
+  const useLogframeCodes = logframeItems.some((i) => i.level === 'activity');
 
   const submit = (e) => {
     e.preventDefault();
@@ -160,7 +166,20 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
   };
 
   return (
-    <Modal show={show} onHide={onHide} onEnter={() => { setError(''); setForm(toForm(event, preset)); }} centered size="xl" scrollable>
+    <Modal
+      show={show}
+      onHide={onHide}
+      onEnter={() => {
+        setError('');
+        const next = toForm(event, preset);
+        // Events linked to a project activity set up from the logframe show its code.
+        if (!next.logframeCode && next.activityId) next.logframeCode = codeOf(next.activityId) || '';
+        setForm(next);
+      }}
+      centered
+      size="xl"
+      scrollable
+    >
       {/* The form sits between .modal-content and .modal-body, so it must pass on
           the flex column and height limit, or the scrollable body can't scroll. */}
       <Form onSubmit={submit} className={styles.modalForm}>
@@ -178,6 +197,17 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
           <div className="col-lg-6">
           <h3 className="h6 fw-bold mb-2">The event</h3>
           <div className="row g-2">
+            {useLogframeCodes ? (
+              <Form.Group className="col-12 mb-2">
+                <Form.Label>Logframe activity {!activityRequired && <span className="text-muted small">(optional for imported events)</span>}</Form.Label>
+                <LogframeActivityPicker
+                  items={logframeItems}
+                  value={form.logframeCode}
+                  required={activityRequired}
+                  onChange={(code) => setForm((f) => ({ ...f, logframeCode: code }))}
+                />
+              </Form.Group>
+            ) : (
             <Form.Group className="col-12 mb-2">
               <Form.Label>Project activity {!activityRequired && <span className="text-muted small">(optional for imported events)</span>}</Form.Label>
               {activities.length === 0 ? (
@@ -191,6 +221,7 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
                 </Form.Select>
               )}
             </Form.Group>
+            )}
             <Form.Group className="col-sm-6 mb-2">
               <Form.Label>Who ran it?</Form.Label>
               <div>
@@ -386,12 +417,45 @@ function DataOwners({ projectId, showToast }) {
   );
 }
 
+/** The events on screen as a spreadsheet: one row per event, every breakdown. */
+function eventSheet(events, { eventCode, logframeTitle, activityName }) {
+  const off = (e, group, v) => (e.notRecorded?.includes(group) ? '' : v ?? '');
+  return {
+    name: 'Participant log',
+    widths: [12, 12, 12, 12, 34, 30, 12, 34, 16, 20, 14, 22, 18, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 12, 14, 12],
+    rows: [
+      ['Date held', 'Start', 'End', 'Activity code', 'Activity', 'Event', 'Who ran it', 'Type', 'District', 'Venue', 'Context', 'Responsible', 'Entered by',
+        'Total', 'Male', 'Female', 'Age 18–24', 'Age 25–35', 'Age 36+', 'Ugandans', 'Refugees', 'Foreigners', 'Refugee men', 'Refugee women', 'With a disability',
+        'Exhibition days', 'People reached', 'Review'],
+      ...events.map((e) => [
+        e.activityDate || '', e.startDate || '', e.endDate || '', eventCode(e) || '', logframeTitle[eventCode(e)] || activityName[e.activityId] || '',
+        e.eventName || '', e.source === 'third_party' ? 'Partner' : 'NREP',
+        e.engagementType === 'other' ? e.engagementOther || 'Other' : participantLabel('engagementType', e.engagementType),
+        e.district || '', e.venue || '', participantLabel('context', e.context), e.responsiblePerson || '', enteredByText(e),
+        e.total ?? '', off(e, 'sex', e.male), off(e, 'sex', e.female), off(e, 'age', e.age18to24), off(e, 'age', e.age25to35), off(e, 'age', e.age36plus),
+        off(e, 'nationality', e.ugandan), off(e, 'nationality', e.refugee), off(e, 'nationality', e.foreigner), e.maleRefugee ?? '', e.femaleRefugee ?? '',
+        off(e, 'disability', e.disabilityYes), e.exhibitionDays ?? '', peopleReached(e), e.reviewStatus === 'needs_review' ? 'Needs review' : 'Checked',
+      ]),
+    ],
+  };
+}
+
 export default function ParticipantsPanel({ projectId, period, userId, access, showToast, initialActivity = null }) {
   const query = useCleanCookingParticipants(projectId);
   const districtsQuery = useCleanCookingDistricts(projectId);
   const activitiesQuery = useProjectMilestones(projectId);
-  const activities = activitiesQuery.data || [];
+  const activities = useMemo(() => activitiesQuery.data || [], [activitiesQuery.data]);
   const activityName = useMemo(() => Object.fromEntries(activities.map((a) => [a.$id, a.name])), [activities]);
+  const logframeQuery = useLogframe(projectId);
+  const logframeItems = useMemo(() => logframeQuery.data?.items || [], [logframeQuery.data]);
+  const useLogframeCodes = logframeItems.some((i) => i.level === 'activity');
+  const logframeTitle = useMemo(() => Object.fromEntries(logframeItems.map((i) => [i.code, i.title])), [logframeItems]);
+  // Project activities set up from the logframe carry its code.
+  const codeOf = useMemo(() => {
+    const byId = Object.fromEntries(activities.filter((a) => a.logframeItemId && a.activityCode).map((a) => [a.$id, a.activityCode]));
+    return (activityId) => byId[activityId] || null;
+  }, [activities]);
+  const eventCode = (e) => e.logframeCode || codeOf(e.activityId);
   const mutation = useCleanCookingMutation(projectId);
   const [editing, setEditing] = useState(null);
   const [showAdd, setShowAdd] = useState(false);
@@ -407,7 +471,7 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
     if (!initialActivity) return;
     setActivityFilter(initialActivity);
     setSource('all');
-    setPreset({ activityId: initialActivity });
+    setPreset({ activityId: initialActivity, logframeCode: '' });
     setShowAdd(true);
   }, [initialActivity]);
 
@@ -416,11 +480,16 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     return events.filter((e) => (source === 'all' || e.source === source)
-      && (!activityFilter || (activityFilter === 'none' ? !e.activityId : e.activityId === activityFilter))
+      && (!activityFilter || (activityFilter === 'none' ? !e.activityId && !e.logframeCode
+        : activityFilter.startsWith('code:') ? (e.logframeCode || codeOf(e.activityId)) === activityFilter.slice(5)
+          : e.activityId === activityFilter))
       && (!onlyMine || e.isMine)
       && (!onlyReview || e.reviewStatus === 'needs_review')
       && (!q || `${e.district} ${e.venue || ''} ${e.eventName || ''} ${e.engagementOther || ''} ${e.responsiblePerson || ''} ${e.enteredBy || ''}`.toLowerCase().includes(q)));
-  }, [events, source, onlyReview, onlyMine, search, activityFilter]);
+  }, [events, source, onlyReview, onlyMine, search, activityFilter, codeOf]);
+  // Logframe activities that have events, for the filter.
+  const linkedCodes = useMemo(() => [...new Set(events.map((e) => e.logframeCode || codeOf(e.activityId)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [events, codeOf]);
 
   if (query.isLoading) return <div className="text-center py-5"><Spinner animation="border" /></div>;
   if (query.error) return <Alert variant="warning">{query.error.message}</Alert>;
@@ -463,7 +532,7 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
       <SectionCard
         title="Participant log"
         description="One row per event. The whole project team sees every entry and who made it."
-        action={anyAdd && <Button size="sm" className={styles.primaryButton} onClick={() => { setPreset(activityFilter && activityFilter !== 'none' ? { activityId: activityFilter } : null); setShowAdd(true); }}><i className="bi bi-plus-lg me-1" />Add event</Button>}
+        action={anyAdd && <Button size="sm" className={styles.primaryButton} onClick={() => { setPreset(!activityFilter || activityFilter === 'none' ? null : activityFilter.startsWith('code:') ? { logframeCode: activityFilter.slice(5) } : { activityId: activityFilter }); setShowAdd(true); }}><i className="bi bi-plus-lg me-1" />Add event</Button>}
         flush
       >
         <div className={`${styles.toolbar} px-3 pt-3`}>
@@ -475,13 +544,20 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
             </Form.Select>
             <Form.Select size="sm" value={activityFilter} onChange={(e) => setActivityFilter(e.target.value)} aria-label="Activity" style={{ maxWidth: 240 }}>
               <option value="">All activities</option>
-              {activities.map((a) => <option key={a.$id} value={a.$id}>{a.name}</option>)}
+              {useLogframeCodes
+                ? linkedCodes.map((c) => <option key={c} value={`code:${c}`}>{c} {logframeTitle[c] || ''}</option>)
+                : activities.map((a) => <option key={a.$id} value={a.$id}>{a.name}</option>)}
               <option value="none">Not linked to an activity</option>
             </Form.Select>
             <Form.Control size="sm" placeholder="Search district, venue, person…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
             {mineCount > 0 && (
               <Form.Check id="only-mine" className="small" label={`My entries only (${fmt(mineCount)})`} checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
             )}
+            <DownloadExcelButton
+              fileName={excelFileName('participant log', period?.label)}
+              disabled={!shown.length}
+              getSheets={() => [eventSheet(shown, { eventCode, logframeTitle, activityName })]}
+            />
             {needsReview > 0 && (
               <Form.Check id="only-review" className="small" label={`Needs review only (${fmt(needsReview)})`} checked={onlyReview} onChange={(e) => setOnlyReview(e.target.checked)} />
             )}
@@ -513,7 +589,12 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
                         {e.context === 'humanitarian' && <span className={`${styles.pill} ms-1`}>Humanitarian</span>}
                       </div>
                       <div className="small">
-                        {e.activityId
+                        {eventCode(e) ? (
+                          <span>
+                            <i className="bi bi-diagram-3 me-1" aria-hidden="true" /><b>{eventCode(e)}</b> {logframeTitle[eventCode(e)] || activityName[e.activityId] || ''}
+                            {e.activityId && <Link className="ms-2" href={`/projects/${projectId}/milestones/${e.activityId}`}>Open activity</Link>}
+                          </span>
+                        ) : e.activityId
                           ? <Link href={`/projects/${projectId}/milestones/${e.activityId}`}><i className="bi bi-flag me-1" />{activityName[e.activityId] || 'Activity'}</Link>
                           : <span className="text-muted">Not linked to an activity</span>}
                       </div>
@@ -551,6 +632,8 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
         event={editing}
         preset={preset}
         activities={activities}
+        logframeItems={logframeItems}
+        codeOf={codeOf}
         districts={districtsQuery.data || []}
         canAdd={canAdd}
         showToast={showToast}

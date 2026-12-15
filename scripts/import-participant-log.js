@@ -83,6 +83,8 @@ function prepare(row) {
     notes.push(issue.message);
   }
   const { record } = validateParticipantEvent({ ...row, notRecorded: [...notRecorded] }, { strict: false });
+  // Links to logframe activities are made in the app; a re-import must not clear them.
+  delete record.logframeCode;
   if (row.ageSplitEstimated) notes.push('18–24 / 25–35 split estimated from “below 35” (38% / 62%).');
   const problems = notes.filter((n) => !n.startsWith('18–24'));
   return {

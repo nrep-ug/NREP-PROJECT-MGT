@@ -3,9 +3,9 @@
 import { useMemo } from 'react';
 import { LEVEL_LABELS, STATUS_LABELS } from '@/lib/logframe/logframeDomain';
 import { formatCurrency } from '@/lib/financeFormat';
+import StatusPin, { STATUS_ORDER, statusColor } from './StatusPin';
 import styles from './Logframe.module.css';
 
-const STATUS_ORDER = ['completed', 'on_track', 'in_preparation', 'delayed', 'not_started', 'cancelled'];
 const budgetText = (byCurrency) => Object.entries(byCurrency || {}).map(([c, n]) => formatCurrency(n, c)).join(' + ');
 
 /** Stacked bar of activity statuses (completed, on track, … not started). */
@@ -15,7 +15,7 @@ export function StatusBar({ counts, total }) {
   return (
     <div className={styles.statusBar} role="img" aria-label={`${total} activities: ${label}`} title={label}>
       {STATUS_ORDER.filter((s) => counts[s]).map((s) => (
-        <span key={s} data-status={s} style={{ width: `${(counts[s] / total) * 100}%` }} />
+        <span key={s} data-status={s} style={{ width: `${(counts[s] / total) * 100}%`, background: statusColor(s) }} />
       ))}
     </div>
   );
@@ -24,7 +24,7 @@ export function StatusBar({ counts, total }) {
 export function StatusLegend() {
   return (
     <div className={styles.legend}>
-      {STATUS_ORDER.map((s) => <span key={s}><i data-status={s} />{STATUS_LABELS[s]}</span>)}
+      {STATUS_ORDER.map((s) => <span key={s}><StatusPin status={s} />{STATUS_LABELS[s]}</span>)}
     </div>
   );
 }

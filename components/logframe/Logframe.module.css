@@ -31,15 +31,9 @@
 /* ---------- Status bar + legend ---------- */
 .statusBar { display: flex; height: 0.5rem; border-radius: 999px; overflow: hidden; background: #EEF2F4; min-width: 5rem; }
 .statusBar span { display: block; height: 100%; }
-.statusBar span[data-status='completed'], .legend i[data-status='completed'] { background: #054653; }
-.statusBar span[data-status='on_track'], .legend i[data-status='on_track'] { background: #14B8A6; }
-.statusBar span[data-status='in_preparation'], .legend i[data-status='in_preparation'] { background: #5B8FD6; }
-.statusBar span[data-status='delayed'], .legend i[data-status='delayed'] { background: #E0912F; }
-.statusBar span[data-status='not_started'], .legend i[data-status='not_started'] { background: #A9BCC3; }
-.statusBar span[data-status='cancelled'], .legend i[data-status='cancelled'] { background: #D46A6A; }
+/* Colours come from STATUS_STYLE in StatusPin.js. */
 .legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.75rem; color: #4A5D65; margin-top: 0.75rem; }
 .legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
-.legend i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; }
 
 /* ---------- Results at a glance ---------- */
 .overview { display: grid; gap: 1rem; }
