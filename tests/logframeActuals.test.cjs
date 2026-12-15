@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { actualsByItem } = require('../lib/logframe/actuals');
-const { budgetLinesWithActuals, summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
+const { budgetItemKey, budgetLinesWithActuals, summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
+const { budgetItemsOf } = require('../lib/logframe/actuals');
+const K = budgetItemKey;
 
 const line = (id, activityId, currency = 'GBP', extra = {}) => ({ $id: id, activityId, currency, status: 'approved', originalAmount: 1000, ...extra });
 const spend = (budgetLineId, amount, status = 'approved') => ({ budgetLineId, amount, status, currency: 'GBP' });
@@ -25,27 +27,35 @@ test('payments that name a budget item add up per line', () => {
     activities: [{ $id: 'a1', logframeItemId: 'item1' }],
     budgetLines: [line('L1', 'a1')],
     expenditures: [
-      { ...spend('L1', 100), budgetItem: 'Perdiem' },
-      { ...spend('L1', 40), budgetItem: 'Perdiem' },
-      { ...spend('L1', 60), budgetItem: 'Tablets' },
-      { ...spend('L1', 999, 'submitted'), budgetItem: 'Tablets' },
+      { ...spend('L1', 100), budgetItem: K('Perdiem') },
+      { ...spend('L1', 40), budgetItem: K('Perdiem') },
+      { ...spend('L1', 60), budgetItem: K('Tablets') },
+      { ...spend('L1', 999, 'submitted'), budgetItem: K('Tablets') },
       spend('L1', 25),
     ],
   });
   assert.deepEqual(result.byItem, { item1: { GBP: 225 } });
-  assert.deepEqual(result.byItemLine, { item1: { Perdiem: { GBP: 140 }, Tablets: { GBP: 60 } } });
+  assert.deepEqual(result.byItemLine, { item1: { [K('Perdiem')]: { GBP: 140 }, [K('Tablets')]: { GBP: 60 } } });
 });
 
 test('each budget line has its own actual and variance; the rest is not assigned to a line', () => {
   const item = {
     budgetAmount: 1500, budgetCurrency: 'GBP',
     resources: 'Perdiem: GBP 1,000 (COA 55102)\nTablets: GBP 500 (COA 12406)',
-    actualByCurrency: { GBP: 1300 }, lineActuals: { Perdiem: { GBP: 1100 }, Tablets: { GBP: 50 } },
+    actualByCurrency: { GBP: 1300 }, lineActuals: { [K('Perdiem')]: { GBP: 1100 }, [K('Tablets')]: { GBP: 50 } },
   };
   const { lines, unassigned } = budgetLinesWithActuals(item);
   assert.deepEqual(lines.map((l) => [l.detail, l.total, l.actual, l.variance]), [['Perdiem', 1000, 1100, -100], ['Tablets', 500, 50, 450]]);
   assert.equal(unassigned, 150);
   assert.deepEqual(budgetLinesWithActuals({ budgetAmount: 5, budgetCurrency: 'GBP', resources: 'Facilitators' }), { lines: [], unassigned: 0 });
+});
+
+test('budget item tags are short, stable and ignore case and spacing', () => {
+  const long = 'x'.repeat(148);
+  assert.match(K(long), /^bi[0-9a-f]{8}$/);
+  assert.equal(K('Perdiem  for Associates'), K(' perdiem for associates'));
+  assert.notEqual(K('Perdiem'), K('Tablets'));
+  assert.deepEqual(budgetItemsOf([{ detail: 'Venue' }, { detail: 'venue' }, { detail: 'Fuel' }]).map((i) => i.label), ['Venue', 'Fuel']);
 });
 
 test('actuals roll up like budgets and variance is budget minus actual', () => {

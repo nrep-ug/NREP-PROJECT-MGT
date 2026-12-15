@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
+const { budgetItemKey, summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
 const { logframeSheets } = require('../lib/logframe/exportRows');
 
 const items = [
@@ -9,7 +9,7 @@ const items = [
   {
     $id: 'x', code: '1.1.1', parentCode: '1.1', level: 'activity', title: 'Train champions', status: 'postponed',
     budgetAmount: 300, budgetCurrency: 'GBP', resources: 'Venue: 2 × 1 × 1 × 100 = GBP 200 (Hire)\nTransport: GBP 100',
-    plannedMonths: ['2025-06', '2025-08'], actualByCurrency: { GBP: 350 }, lineActuals: { Venue: { GBP: 250 } },
+    plannedMonths: ['2025-06', '2025-08'], actualByCurrency: { GBP: 350 }, lineActuals: { [budgetItemKey('Venue')]: { GBP: 250 } },
   },
 ];
 

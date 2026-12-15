@@ -62,7 +62,7 @@ export default function ExpenditureForm({ project, budgetLines = [], staff = [],
           <Form.Label>Budget item</Form.Label>
           <Form.Select value={form.budgetItem} onChange={(event) => setForm({ ...form, budgetItem: event.target.value })}>
             <option value="">Whole activity (more than one item)</option>
-            {budgetItems.map((item) => <option key={item} value={item}>{item}</option>)}
+            {budgetItems.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
           </Form.Select>
           <Form.Text>The line of the activity&apos;s detailed budget this payment is for. It shows as that line&apos;s actual in the logframe.</Form.Text>
         </Form.Group>
