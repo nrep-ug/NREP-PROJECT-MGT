@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { budgetItemKey, summarizeLogframe, withoutBudget } = require('../lib/logframe/logframeDomain');
-const { logframeSheets } = require('../lib/logframe/exportRows');
+const { logframeSheets, detailedBudgetSheet } = require('../lib/logframe/exportRows');
 
 const items = [
   { $id: 'o', code: '1', level: 'outcome', title: 'Outcome one' },
@@ -13,11 +13,13 @@ const items = [
   },
 ];
 
-test('budget viewers get three sheets with actual and variance', () => {
+test('the logframe download has no detailed budget; Finance gets it with actual and variance', () => {
   const { tree } = summarizeLogframe(items);
   const sheets = logframeSheets({ tree, canViewBudget: true });
-  assert.deepEqual(sheets.map((s) => s.name), ['Logframe', 'Workplan', 'Detailed budget']);
-  const budget = sheets[2].rows;
+  assert.deepEqual(sheets.map((s) => s.name), ['Logframe', 'Workplan']);
+  const sheet = detailedBudgetSheet({ tree });
+  assert.equal(sheet.name, 'Detailed budget');
+  const budget = sheet.rows;
   assert.equal(budget[0][9], 'Actual (GBP)');
   const total = budget.find((r) => r[0] === '1.1.1');
   assert.deepEqual(total.slice(7), [300, '', 350, -50, 'Postponed']);
@@ -37,10 +39,18 @@ test('the team gets no amounts anywhere', () => {
 
 test('budget lines appear under their activity in the detailed budget', () => {
   const { tree } = summarizeLogframe(items);
-  const budget = logframeSheets({ tree, canViewBudget: true })[2].rows;
+  const budget = detailedBudgetSheet({ tree }).rows;
   const at = budget.findIndex((r) => r[0] === '1.1.1');
   assert.equal(budget[at][2], 'Activity total');
   assert.deepEqual(budget[at + 1].slice(2, 11), ['Venue', 2, 1, 1, 100, 200, 'Hire', 250, -50]);
   assert.deepEqual(budget[at + 2].slice(2, 11), ['Transport', '', '', '', '', 100, '', 0, 100]);
   assert.deepEqual(budget[at + 3].slice(2, 11), ['Spent on the activity, not assigned to a budget line', '', '', '', '', '', '', 100, '']);
+});
+
+test('the logframe sheet lists the events held under each activity', () => {
+  const withEvents = items.map((i) => (i.level === 'activity' ? { ...i, events: [{ $id: 'e', date: '2026-09-19', title: 'Kyabazinga Coronation', district: 'Mayuge', people: 900 }] } : i));
+  const { tree } = summarizeLogframe(withEvents);
+  const sheet = logframeSheets({ tree })[0].rows;
+  assert.equal(sheet[0].at(-1), 'Participant log events');
+  assert.equal(sheet.find((r) => r[0] === '1.1.1').at(-1), '2026-09-19 Kyabazinga Coronation, Mayuge (900 people)');
 });

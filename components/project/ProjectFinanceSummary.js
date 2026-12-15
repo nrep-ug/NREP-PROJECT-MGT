@@ -46,9 +46,14 @@ export default function ProjectFinanceSummary({ project }) {
     <div>
       <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
         <h2 className="h5 fw-bold mb-0">Finance</h2>
-        <Link href={`/finance/${project.$id}`} className="btn btn-secondary btn-sm">
-          Open full Finance view <i className="bi bi-arrow-right ms-1" />
-        </Link>
+        <div className="d-flex flex-wrap gap-2 justify-content-end">
+          <Link href={`/finance/${project.$id}/budget`} className="btn btn-secondary btn-sm">
+            <i className="bi bi-table me-1" />Detailed budget
+          </Link>
+          <Link href={`/finance/${project.$id}`} className="btn btn-secondary btn-sm">
+            Open full Finance view <i className="bi bi-arrow-right ms-1" />
+          </Link>
+        </div>
       </div>
 
       <div className="row g-3 mb-3">

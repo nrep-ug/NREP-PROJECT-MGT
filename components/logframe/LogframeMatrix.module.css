@@ -28,6 +28,10 @@ tr[data-level='activity'] .title { font-weight: 500; }
 .more { margin-top: 0.25rem; padding: 0; border: 0; background: none; color: #0B6B78; font-size: 0.78rem; font-weight: 700; text-decoration: underline; }
 .open { margin-right: 0.75rem; color: #0B6B78; font-size: 0.78rem; font-weight: 700; }
 .muted { display: block; color: #52666E; font-size: 0.8rem; }
+.eventCount { display: inline-block; margin: 0.15rem 0.75rem 0.15rem 0; padding: 0.05rem 0.45rem; border-radius: 999px; background: #E6F7F5; color: #054653; font-size: 0.75rem; font-weight: 600; }
+.eventList { margin: 0; padding-left: 1.1rem; }
+.eventList li { margin-bottom: 0.2rem; }
+.eventDate { color: #52666E; font-variant-numeric: tabular-nums; }
 tr[data-level='goal'] .more, tr[data-level='pathway'] .more,
 tr[data-level='goal'] .muted, tr[data-level='pathway'] .muted { color: #E6F7F5; }
 
