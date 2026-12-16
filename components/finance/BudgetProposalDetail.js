@@ -14,6 +14,24 @@ const STEPS = [
   { key: 'active', label: 'Active' },
 ];
 
+function fundingPlanOf(line) {
+  try {
+    const value = JSON.parse(line.fundingPlan || '[]');
+    const list = Array.isArray(value) ? value : value?.sources;
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function fundingCommentOf(line) {
+  try {
+    return JSON.parse(line.fundingPlan || 'null')?.comment || '';
+  } catch {
+    return '';
+  }
+}
+
 function currentStepIndex(line) {
   if (line.status === 'approved') return 3;
   // Sent to a named Budget Approver: they check and approve in one step.
@@ -101,6 +119,23 @@ export default function BudgetProposalDetail({ line, actor, onValidate, onApprov
       </div>
       {line.proposalJustification && (
         <Alert variant="light" className="border"><strong>Justification:</strong> {line.proposalJustification}</Alert>
+      )}
+
+      {fundingPlanOf(line).length > 0 && (
+        <div className="border rounded p-3 mb-3" style={{ borderColor: '#14B8A6' }}>
+          <div className="fw-semibold mb-1"><i className="bi bi-shuffle me-1" aria-hidden="true" />Override: funded from other budgets</div>
+          <p className="small text-muted mb-2">
+            {line.status === 'approved'
+              ? 'This budget was over the project total; the money below was moved in from other budgets when it was approved (see Budget Reallocations).'
+              : 'This budget is over the project total. When approved, the money below moves in from these budgets as recorded reallocations; the project total does not change.'}
+          </p>
+          <ul className="small mb-2">
+            {fundingPlanOf(line).map((row) => (
+              <li key={row.budgetLineId}>{row.label || 'Another budget'}: <b>{formatCurrency(row.amount, line.currency)}</b></li>
+            ))}
+          </ul>
+          {fundingCommentOf(line) && <div className="small"><b>Why:</b> {fundingCommentOf(line)}</div>}
+        </div>
       )}
 
       <LineCommentsPanel projectId={line.projectId} activityId={line.activityId} />
