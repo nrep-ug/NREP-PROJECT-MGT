@@ -14,6 +14,7 @@ const CLIENT_NAV = [
 
 const STAFF_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
+  { href: '/notifications', label: 'Notifications', icon: 'bi-bell', counter: 'notifications' },
   { href: '/projects', label: 'Projects', icon: 'bi-folder' },
   { href: '/clean-cooking', label: 'Clean Cooking', icon: 'bi-fire' },
   { href: '/participant-log', label: 'Participant log', icon: 'bi-person-lines-fill' },
@@ -21,7 +22,6 @@ const STAFF_NAV = [
   { href: '/timesheets', label: 'Timesheets', icon: 'bi-clock-history' },
   { href: '/timesheets/reports', label: 'Timesheet Analytics', icon: 'bi-bar-chart-line' },
   { href: '/finance', label: 'Finance', icon: 'bi-cash-coin', financeViewOnly: true },
-  { href: '/notifications', label: 'Notifications', icon: 'bi-bell', counter: 'notifications' },
   { href: '/profile', label: 'My Profile', icon: 'bi-person-circle' },
   { href: '/admin', label: 'Admin', icon: 'bi-gear', adminOnly: true },
 ];
