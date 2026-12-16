@@ -16,7 +16,8 @@ const STEPS = [
 
 function currentStepIndex(line) {
   if (line.status === 'approved') return 3;
-  if (line.status === 'submitted' && line.validationStatus === 'validated') return 2;
+  // Sent to a named Budget Approver: they check and approve in one step.
+  if (line.status === 'submitted' && (line.validationStatus === 'validated' || line.assignedReviewerId)) return 2;
   if (line.status === 'submitted') return 1;
   return 0; // draft or returned
 }
@@ -32,8 +33,14 @@ export default function BudgetProposalDetail({ line, actor, onValidate, onApprov
   const step = currentStepIndex(line);
   const isOwn = line.createdBy === actor?.accountId;
 
-  const canValidate = Boolean(onValidate) && actor?.canValidateBudgets && line.status === 'submitted' && line.validationStatus !== 'validated' && !isOwn;
-  const canApprove = Boolean(onApprove) && actor?.canApproveBudgets && line.status === 'submitted' && line.validationStatus === 'validated'
+  // A proposal sent to a named Budget Approver skips the separate validation
+  // step: that approver checks and approves it in one decision (as the server does).
+  const sentToApprover = line.status === 'submitted' && Boolean(line.assignedReviewerId) && line.validationStatus !== 'validated';
+  const sentToMe = sentToApprover && line.assignedReviewerId === actor?.accountId;
+  const canValidate = Boolean(onValidate) && actor?.canValidateBudgets && line.status === 'submitted' && line.validationStatus !== 'validated' && !isOwn && !sentToApprover;
+  const canApprove = Boolean(onApprove) && actor?.canApproveBudgets && line.status === 'submitted'
+    && (line.validationStatus === 'validated' || sentToMe)
+    && (!line.assignedReviewerId || line.assignedReviewerId === actor?.accountId)
     && line.createdBy !== actor?.accountId && line.validatedBy !== actor?.accountId;
 
   return (
@@ -77,7 +84,9 @@ export default function BudgetProposalDetail({ line, actor, onValidate, onApprov
       {line.status === 'rejected' && (
         <Alert variant="danger"><strong>Rejected</strong>{line.reviewerComment && <div className="mt-1">{line.reviewerComment}</div>}</Alert>
       )}
-      {line.status === 'submitted' && line.validationStatus !== 'validated' && (
+      {sentToMe && <Alert variant="info">Sent to you to check and approve.</Alert>}
+      {sentToApprover && !sentToMe && <Alert variant="info">Sent to a Budget Approver to check and approve.</Alert>}
+      {line.status === 'submitted' && line.validationStatus !== 'validated' && !sentToApprover && (
         <Alert variant="info">Submitted to Finance — waiting for validation.</Alert>
       )}
       {line.status === 'submitted' && line.validationStatus === 'validated' && (
