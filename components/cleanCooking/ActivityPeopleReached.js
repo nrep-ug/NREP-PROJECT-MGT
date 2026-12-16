@@ -16,11 +16,13 @@ import styles from './CleanCooking.module.css';
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
 const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '—');
 
-export default function ActivityPeopleReached({ projectId, activityId }) {
+// Events count here when they name this activity, or (for activities set up
+// from the logframe) its logframe code.
+export default function ActivityPeopleReached({ projectId, activityId, logframeCode = null }) {
   const status = useCleanCookingStatus(projectId);
   const enabled = Boolean(status.data?.enabled);
   const query = useCleanCookingParticipants(projectId, { enabled });
-  const events = useMemo(() => (query.data?.events || []).filter((e) => e.activityId === activityId), [query.data, activityId]);
+  const events = useMemo(() => (query.data?.events || []).filter((e) => e.activityId === activityId || (logframeCode && e.logframeCode === logframeCode)), [query.data, activityId, logframeCode]);
   const s = useMemo(() => summarizeParticipants(events), [events]);
   if (!enabled || !query.data || query.data.notDeployed) return null;
 

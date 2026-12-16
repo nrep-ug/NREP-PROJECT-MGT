@@ -31,7 +31,12 @@
 .sheet .money { min-width: 7.5rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .statusCol { width: 11rem; min-width: 11rem; }
 .actionCol { width: 13rem; min-width: 13rem; }
+.commentCol { width: 16rem; min-width: 16rem; }
+/* Long output/outcome names wrap: keep their totals on the last line, in view. */
+.sheet tr.groupRow > td { vertical-align: bottom; }
 .actionCol :global(.btn) { white-space: nowrap; }
+.actualAction { margin-top: 0.3rem; }
+.actualAction .lineButton { margin-left: 0; }
 .lineButton { margin-left: 0.35rem; padding: 0 0.3rem; font-size: 0.75rem; line-height: 1.3; vertical-align: baseline; }
 
 /* Freeze No. and the name, like the workbook's frozen panes. */

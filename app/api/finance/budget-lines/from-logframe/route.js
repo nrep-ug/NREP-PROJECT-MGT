@@ -6,6 +6,7 @@
  */
 import { handleFinanceRequest, readJson } from '@/lib/financeRoute';
 import { createLogframeBudgets, planLogframeBudgets } from '@/lib/logframe/financeSetup';
+import { notifyBudgetBatch } from '@/lib/notifications/service';
 
 export async function GET(request) {
   return handleFinanceRequest(request, (context) => {
@@ -17,6 +18,8 @@ export async function GET(request) {
 export async function POST(request) {
   return handleFinanceRequest(request, async (context) => {
     const body = await readJson(request);
-    return createLogframeBudgets(context, body.projectId, body);
+    const result = await createLogframeBudgets(context, body.projectId, body);
+    if (body.submit) await notifyBudgetBatch(context, { projectId: body.projectId, count: result.created.length, assignedReviewerId: body.assignedReviewerId });
+    return result;
   });
 }

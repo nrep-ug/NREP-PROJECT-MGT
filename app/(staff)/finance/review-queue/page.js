@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Alert, Button, ButtonGroup, Form, Modal, Spinner } from 'react-bootstrap';
 import AppLayout from '@/components/AppLayout';
 import ExpenseEvidencePanel from '@/components/finance/ExpenseEvidencePanel';
+import LineCommentsPanel from '@/components/finance/LineCommentsPanel';
 import FinanceWorkspace from '@/components/finance/FinanceWorkspace';
 import financeStyles from '@/components/finance/FinanceWorkspace.module.css';
 import EmptyState from '@/components/ui/EmptyState';
@@ -65,6 +66,16 @@ export default function FinanceReviewQueuePage() {
   }, [finance]);
 
   useEffect(() => { load(); }, [load]);
+
+  // ?open=<id> (from a notification): show that record once the queue has loaded.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!queue || opened.current) return;
+    opened.current = true;
+    const id = new URLSearchParams(window.location.search).get('open');
+    const hit = id && Object.values(queue).filter(Array.isArray).flat().find((record) => record.$id === id);
+    if (hit) setSelected(hit);
+  }, [queue]);
   const items = queue?.[section] || [];
   const projectById = useMemo(() => new Map((finance?.projects || []).map((project) => [project.$id, project])), [finance]);
 
@@ -142,6 +153,8 @@ export default function FinanceReviewQueuePage() {
             {selected.kind === 'reallocation' && <><div className="col-sm-6"><small className="text-muted d-block">From</small><strong>{selected.fromActivityCode || '—'} · {selected.fromActivityName}</strong></div><div className="col-sm-6"><small className="text-muted d-block">To</small><strong>{selected.toActivityCode || '—'} · {selected.toActivityName}</strong></div></>}
           </div>
           {(selected.description || selected.reason || selected.notes) && <Alert variant="light"><strong>Context:</strong> {selected.description || selected.reason || selected.notes}</Alert>}
+          {selected.kind === 'expenditure' && <LineCommentsPanel projectId={selected.projectId} activityId={selected.activityId} budgetItem={selected.budgetItem || null} />}
+          {selected.kind === 'reallocation' && <LineCommentsPanel projectId={selected.projectId} activityId={selected.toActivityId} />}
           {selected.kind === 'expenditure' && <div className="mb-4"><ExpenseEvidencePanel expense={selected} canEdit={false} notify={showToast} /></div>}
           {selected.status === 'submitted' && <>
             {selected.createdBy === finance.actor.accountId && <Alert variant="danger">Self-approval is prohibited. This record must be reviewed by another configured reviewer.</Alert>}

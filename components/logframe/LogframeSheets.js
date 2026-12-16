@@ -167,9 +167,12 @@ function VarianceCell({ byCurrency, single, rowSpan }) {
  * payment named the line, otherwise on the activity; Variance = budget − actual.
  * filtered: totals cover whole outcomes, so they are left out while searching.
  * actionsFor(activity): optional Finance buttons, in a last column.
- * lineAction(activity, line): optional button beside each budget line.
+ * lineAction(activity, line): optional button in each budget line's Actual cell.
+ * lineStatus(activity, line) / lineComment(activity, line): when given, Status
+ * is shown for each budget line (an activity without lines keeps its own) and
+ * a Comments column follows it.
  */
-export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, savingId, outside, actionsFor, lineAction }) {
+export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, savingId, outside, actionsFor, lineAction, lineStatus, lineComment }) {
   const all = useMemo(() => flatten(tree), [tree]);
   const currencies = [...new Set([...currenciesIn(all), ...Object.keys(totals.actualByCurrency || {})])];
   const single = currencies.length === 1;
@@ -177,7 +180,10 @@ export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, s
   const withUnits = all.some((n) => parseBudgetLines(n).some((l) => l.quantity));
   const withHeading = all.some((n) => parseBudgetLines(n).some((l) => l.heading));
   const before = 2 + (withUnits ? 4 : 0);
-  const actionCell = actionsFor ? [<td key="act" className={styles.actionCol} />] : null;
+  const actionCell = [
+    lineComment ? <td key="note" className={styles.commentCol} /> : null,
+    actionsFor ? <td key="act" className={styles.actionCol} /> : null,
+  ];
 
   const totalRow = (key, label, node, kind) => (
     <tr key={key} className={styles.total} data-kind={kind}>
@@ -238,7 +244,6 @@ export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, s
           {i === 0 && <th scope="rowgroup" rowSpan={body.length} className={styles.activityCell}><b>{labelOf(n)} {n.code}:</b> {n.title}</th>}
           <td className={l.kind === 'note' || l.kind === 'unassigned' ? styles.note : undefined}>
             {l.detail}
-            {lineAction && l.kind === 'line' && lineAction(n, l)}
           </td>
           {withUnits && (
             <>
@@ -250,9 +255,17 @@ export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, s
           )}
           <td className={styles.money}>{l.kind === 'total' ? amounts(n.budgetByCurrency, single) : l.total ? one(l.total) : ''}</td>
           {withHeading && <td>{l.heading || ''}</td>}
-          <td className={styles.money}>{actual}</td>
+          <td className={styles.money}>
+            {actual}
+            {lineAction && l.kind === 'line' && <div className={styles.actualAction}>{lineAction(n, l)}</div>}
+          </td>
           {variance}
-          {i === 0 && <td rowSpan={body.length} className={styles.statusCol}><StatusCell node={n} canEditStatus={canEditStatus} onStatus={onStatus} savingId={savingId} /></td>}
+          {lineStatus ? (
+            <td className={styles.statusCol}>
+              {l.kind === 'line' ? lineStatus(n, l) : l.kind === 'single' ? <StatusCell node={n} canEditStatus={canEditStatus} onStatus={onStatus} savingId={savingId} /> : null}
+            </td>
+          ) : i === 0 && <td rowSpan={body.length} className={styles.statusCol}><StatusCell node={n} canEditStatus={canEditStatus} onStatus={onStatus} savingId={savingId} /></td>}
+          {lineComment && <td className={styles.commentCol}>{l.kind === 'line' ? lineComment(n, l) : null}</td>}
           {i === 0 && actionsFor && <td rowSpan={body.length} className={styles.actionCol}>{actionsFor(n)}</td>}
         </tr>
       );
@@ -279,6 +292,7 @@ export function BudgetSheet({ tree, totals, filtered, canEditStatus, onStatus, s
             <th scope="col" className={styles.money} title="Approved spending recorded in Finance">Actual{unit}</th>
             <th scope="col" className={styles.money} title="Budget minus actual. Red: more spent than budgeted.">Variance{unit}</th>
             <th scope="col" className={styles.statusCol}>Status</th>
+            {lineComment && <th scope="col" className={styles.commentCol}>Comments</th>}
             {actionsFor && <th scope="col" className={styles.actionCol}>Finance</th>}
           </tr>
         </thead>

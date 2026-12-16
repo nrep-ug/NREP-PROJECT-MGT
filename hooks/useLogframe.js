@@ -64,3 +64,12 @@ export function useLogframeStatus(projectId) {
     },
   });
 }
+
+/** Save the status and/or comment of one budget line: { itemId, key, status, comment }. */
+export function useLineNoteSave(projectId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, ...body }) => request(`${base(projectId)}/items/${encodeURIComponent(itemId)}/lines`, { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: logframeKeys.project(projectId) }),
+  });
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { Alert, Modal, Spinner, Table } from 'react-bootstrap';
 import AppLayout from '@/components/AppLayout';
 import BudgetProposalDetail from '@/components/finance/BudgetProposalDetail';
@@ -44,6 +44,16 @@ export default function BudgetApprovalsPage() {
   }, [finance]);
 
   useEffect(() => { load(); }, [load]);
+
+  // ?open=<id> (from a notification): show that record once the queue has loaded.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!queue || opened.current) return;
+    opened.current = true;
+    const id = new URLSearchParams(window.location.search).get('open');
+    const hit = id && queue.find((record) => record.$id === id);
+    if (hit) setSelected(hit);
+  }, [queue]);
 
   const decide = async (action, comment) => {
     if ((action === 'return' || action === 'reject') && !comment.trim()) {

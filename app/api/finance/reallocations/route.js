@@ -1,5 +1,6 @@
 import { handleFinanceRequest, readJson } from '@/lib/financeRoute';
 import { createReallocation, listReallocations } from '@/lib/financeService';
+import { withFinanceNotice } from '@/lib/notifications/service';
 
 export async function GET(request) {
   return handleFinanceRequest(request, (context) => {
@@ -14,6 +15,6 @@ export async function GET(request) {
 
 export async function POST(request) {
   return handleFinanceRequest(request, async (context) => ({
-    reallocation: await createReallocation(context, await readJson(request)),
+    reallocation: await withFinanceNotice(context, 'reallocation', createReallocation(context, await readJson(request))),
   }), { status: 201 });
 }

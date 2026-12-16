@@ -1,5 +1,6 @@
 import { handleFinanceRequest, readJson } from '@/lib/financeRoute';
 import { createAdjustment, listAdjustments } from '@/lib/financeService';
+import { withFinanceNotice } from '@/lib/notifications/service';
 
 export async function GET(request) {
   return handleFinanceRequest(request, (context) => {
@@ -14,6 +15,6 @@ export async function GET(request) {
 
 export async function POST(request) {
   return handleFinanceRequest(request, async (context) => ({
-    adjustment: await createAdjustment(context, await readJson(request)),
+    adjustment: await withFinanceNotice(context, 'adjustment', createAdjustment(context, await readJson(request))),
   }), { status: 201 });
 }
