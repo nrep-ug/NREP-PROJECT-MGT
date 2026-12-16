@@ -82,11 +82,15 @@ function ActivityBudgetsContent() {
 
   useEffect(() => { load(); }, [load]);
 
-  const rows = useMemo(() => {
+  // Every budget of the project with its spend and balance (also for the override in the form).
+  const allLines = useMemo(() => {
     const byId = new Map(performance.map((line) => [line.$id, line]));
-    const merged = budgetLines.map((line) => ({ ...line, ...(byId.get(line.$id) || {}) }));
-    return activityId ? merged.filter((line) => line.activityId === activityId) : merged;
-  }, [budgetLines, performance, activityId]);
+    return budgetLines.map((line) => ({ ...line, ...(byId.get(line.$id) || {}) }));
+  }, [budgetLines, performance]);
+  const rows = useMemo(
+    () => (activityId ? allLines.filter((line) => line.activityId === activityId) : allLines),
+    [allLines, activityId],
+  );
   const project = finance?.projects?.find((item) => item.$id === projectId);
 
   const save = async (payload) => {
@@ -230,7 +234,7 @@ function ActivityBudgetsContent() {
 
       <Modal show={showForm} onHide={() => { setShowForm(false); setEditing(null); }} size="lg" centered>
         <Modal.Header closeButton><Modal.Title>{editing ? 'Revise returned budget' : 'New activity budget'}</Modal.Title></Modal.Header>
-        <Modal.Body>{project && <BudgetLineForm approvers={finance.approvers} project={project} activities={activities} initialValue={editing} submitting={submitting} onCancel={() => { setShowForm(false); setEditing(null); }} onSubmit={save} />}</Modal.Body>
+        <Modal.Body>{project && <BudgetLineForm approvers={finance.approvers} project={project} activities={activities} budgetLines={allLines} initialValue={editing} submitting={submitting} onCancel={() => { setShowForm(false); setEditing(null); }} onSubmit={save} />}</Modal.Body>
       </Modal>
       <Modal show={showStructure} onHide={() => setShowStructure(false)} size="xl" centered scrollable>
         <Modal.Header closeButton><Modal.Title>Activity codes and hierarchy</Modal.Title></Modal.Header>

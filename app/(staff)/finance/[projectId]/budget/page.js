@@ -366,6 +366,7 @@ function DetailedBudgetContent({ params }) {
             <BudgetLineForm
               project={project}
               activities={budget.data?.activities || []}
+              budgetLines={lines}
               approvers={finance.approvers}
               initialValue={form.line || { activityId: form.activity.$id, originalAmount: form.node.budgetAmount || '', notes: `From the logframe, activity ${form.node.code}: ${form.node.title}` }}
               submitting={save.isPending}
