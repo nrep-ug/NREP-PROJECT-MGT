@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import AppLayout from '@/components/AppLayout';
 import PageHeader from '@/components/ui/PageHeader';
+import { useFinanceQueueCounts } from '@/hooks/useNotifications';
 import styles from './FinanceWorkspace.module.css';
 import { titleCase } from '@/lib/financeFormat';
 
@@ -25,6 +26,9 @@ const NAV_ITEMS = [
  * back: optional { href, label } shown top-left; pass null to hide.
  */
 export default function FinanceWorkspace({ user, finance, active, title, description, actions, back, project, children }) {
+  // How many records wait on this person, shown on Review Queue and Budget Approvals.
+  const counts = useFinanceQueueCounts({ canReview: finance?.actor?.canReview, canApprove: finance?.actor?.canApproveBudgets });
+  const waiting = { review: counts.data?.review || 0, approvals: counts.data?.budgets || 0 };
   const backLink = back !== undefined
     ? back
     : project ? { href: `/finance/${project.$id}`, label: `Back to ${project.code || project.name} Finance` } : null;
@@ -74,6 +78,7 @@ export default function FinanceWorkspace({ user, finance, active, title, descrip
               className={`${styles.navLink} ${active === item.key ? styles.navLinkActive : ''}`}
             >
               <i className={`bi ${item.icon}`} />{item.label}
+              {waiting[item.key] > 0 && <span className={styles.navCount} aria-label={`${waiting[item.key]} waiting for you`}>{waiting[item.key]}</span>}
             </Link>
           ))}
         </nav>

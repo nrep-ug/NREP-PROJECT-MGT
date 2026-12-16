@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useNotifications } from '@/hooks/useNotifications';
 import styles from './AppLayout.module.css';
 
 const CLIENT_NAV = [
@@ -13,6 +14,7 @@ const CLIENT_NAV = [
 
 const STAFF_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: 'bi-speedometer2' },
+  { href: '/notifications', label: 'Notifications', icon: 'bi-bell', counter: 'notifications' },
   { href: '/projects', label: 'Projects', icon: 'bi-folder' },
   { href: '/clean-cooking', label: 'Clean Cooking', icon: 'bi-fire' },
   { href: '/participant-log', label: 'Participant log', icon: 'bi-person-lines-fill' },
@@ -39,6 +41,9 @@ function userRoleLabel(user) {
 export default function Sidebar({ user, isCollapsed, isMobile, isMobileOpen, onToggle }) {
   const pathname = usePathname();
   const navItems = user?.isClient ? CLIENT_NAV : STAFF_NAV;
+  // Unread in-app notifications (staff only), checked every minute.
+  const notifications = useNotifications({ enabled: Boolean(user) && !user?.isClient });
+  const unread = notifications.data?.unread || 0;
   const showLabels = !isCollapsed || isMobileOpen;
   const sidebarWidth = isCollapsed ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)';
   const name = `${user?.firstName || user?.profile?.firstName || ''} ${user?.lastName || user?.profile?.lastName || ''}`.trim() || user?.email || 'NREP user';
@@ -78,6 +83,7 @@ export default function Sidebar({ user, isCollapsed, isMobile, isMobileOpen, onT
             if (item.financeViewOnly && !canSeeFinance) return null;
             if (item.approverOnly && !user?.isSupervisor && !user?.isAdmin) return null;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const count = item.counter === 'notifications' ? unread : 0;
             return (
               <Link
                 key={item.href}
@@ -86,8 +92,9 @@ export default function Sidebar({ user, isCollapsed, isMobile, isMobileOpen, onT
                 title={showLabels ? undefined : item.label}
                 aria-current={active ? 'page' : undefined}
               >
-                <i className={`${styles.sidebarLinkIcon} bi ${item.icon}`} />
+                <i className={`${styles.sidebarLinkIcon} bi ${count ? item.icon + '-fill' : item.icon}`} />
                 {showLabels && <span className={styles.sidebarLinkLabel}>{item.label}</span>}
+                {count > 0 && <span className={`${styles.navCount} ${showLabels ? '' : styles.navCountCollapsed}`} aria-label={`${count} unread`}>{count > 99 ? '99+' : count}</span>}
               </Link>
             );
           })}

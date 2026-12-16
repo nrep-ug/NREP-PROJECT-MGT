@@ -345,7 +345,7 @@ export default function MilestoneDetailPage() {
         </div>
       </div>
 
-      <ActivityPeopleReached projectId={project.$id} activityId={milestone.$id} />
+      <ActivityPeopleReached projectId={project.$id} activityId={milestone.$id} logframeCode={milestone.logframeItemId ? milestone.activityCode : null} />
 
       {/* Progress Section */}
       {tasks.length > 0 && (
@@ -417,10 +417,11 @@ export default function MilestoneDetailPage() {
       </Row>
 
       {/* Activity Schedule Details & Tasks */}
+      {/* Two halves, so the edges line up with the four cards above. */}
       <Row>
-        <Col lg={4}>
-          <Card className="border-0 shadow-sm mb-4">
-            <Card.Header className="bg-white">
+        <Col lg={6} className="mb-4">
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white d-flex align-items-center" style={{ minHeight: '3.5rem' }}>
               <h5 className="mb-0">Activity Schedule Details</h5>
             </Card.Header>
             <Card.Body>
@@ -534,9 +535,9 @@ export default function MilestoneDetailPage() {
           </Card>
         </Col>
 
-        <Col lg={8}>
-          <Card className="border-0 shadow-sm">
-            <Card.Header className="bg-white d-flex justify-content-between align-items-center">
+        <Col lg={6} className="mb-4">
+          <Card className="border-0 shadow-sm h-100">
+            <Card.Header className="bg-white d-flex justify-content-between align-items-center" style={{ minHeight: '3.5rem' }}>
               <h5 className="mb-0">Linked Tasks ({tasks.length})</h5>
               <Button
                 size="sm"

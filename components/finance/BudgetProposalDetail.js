@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Spinner } from 'react-bootstrap';
 import AuditTimeline from '@/components/finance/AuditTimeline';
+import LineCommentsPanel from '@/components/finance/LineCommentsPanel';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency } from '@/lib/financeFormat';
 
@@ -92,6 +93,8 @@ export default function BudgetProposalDetail({ line, actor, onValidate, onApprov
       {line.proposalJustification && (
         <Alert variant="light" className="border"><strong>Justification:</strong> {line.proposalJustification}</Alert>
       )}
+
+      <LineCommentsPanel projectId={line.projectId} activityId={line.activityId} />
 
       <AuditTimeline record={line} title="Audit history" />
 

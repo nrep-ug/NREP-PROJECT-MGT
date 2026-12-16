@@ -24,9 +24,10 @@ const {
 const { LOGFRAME_COLLECTION_DEFINITIONS } = require('../lib/logframe/schema.cjs');
 
 const { PROJECT_WORK_TARGETS } = require('../lib/projectWork/schema.cjs');
+const { NOTIFICATION_COLLECTION_DEFINITIONS } = require('../lib/notifications/schema.cjs');
 
 const APPLY = process.argv.includes('--apply');
-// --schema=finance (default) | --schema=clean-cooking | --schema=logframe
+// --schema=finance (default) | --schema=clean-cooking | --schema=logframe | --schema=notifications
 const SCHEMA = (process.argv.find((arg) => arg.startsWith('--schema=')) || '--schema=finance')
   .split('=')[1];
 const SCHEMAS = {
@@ -41,6 +42,10 @@ const SCHEMAS = {
   logframe: {
     label: 'Logframe',
     targets: () => [...LOGFRAME_COLLECTION_DEFINITIONS, ...PROJECT_WORK_TARGETS],
+  },
+  notifications: {
+    label: 'Notifications',
+    targets: () => [...NOTIFICATION_COLLECTION_DEFINITIONS],
   },
 };
 if (!SCHEMAS[SCHEMA]) {

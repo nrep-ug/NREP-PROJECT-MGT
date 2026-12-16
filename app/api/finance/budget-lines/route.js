@@ -1,5 +1,6 @@
 import { handleFinanceRequest, readJson } from '@/lib/financeRoute';
 import { createBudgetLine, listBudgetLines } from '@/lib/financeService';
+import { withFinanceNotice } from '@/lib/notifications/service';
 
 export async function GET(request) {
   return handleFinanceRequest(request, (context) => {
@@ -13,6 +14,6 @@ export async function GET(request) {
 
 export async function POST(request) {
   return handleFinanceRequest(request, async (context) => ({
-    budgetLine: await createBudgetLine(context, await readJson(request)),
+    budgetLine: await withFinanceNotice(context, 'budgetLine', createBudgetLine(context, await readJson(request))),
   }), { status: 201 });
 }

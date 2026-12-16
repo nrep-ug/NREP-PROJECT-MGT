@@ -61,3 +61,51 @@ export function useFinanceBudgetSave(projectId) {
     },
   });
 }
+
+async function sendJson(url, body) {
+  const response = await authenticatedFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'It could not be saved. Please try again.');
+  return data;
+}
+
+/**
+ * "Spent" on one budget line: save the payment, attach the receipt (if any)
+ * and send it for approval in one go. Actual changes once it is approved.
+ * { expense, file, missingReason, assignedReviewerId } → the submitted payment.
+ * If a later step fails the payment stays as a draft on the Expenses page.
+ */
+export function useRecordSpent(projectId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ expense, file, missingReason, assignedReviewerId }) => {
+      const { expenditure } = await sendJson('/api/finance/expenditures', expense);
+      const id = encodeURIComponent(expenditure.$id);
+      try {
+        if (file) {
+          const form = new FormData();
+          form.append('file', file);
+          const response = await authenticatedFetch(`/api/finance/expenditures/${id}/evidence`, { method: 'POST', body: form });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || 'The receipt could not be uploaded.');
+        }
+        return (await sendJson(`/api/finance/expenditures/${id}/submit`, {
+          evidenceMissingReason: file ? null : missingReason,
+          assignedReviewerId: assignedReviewerId || null,
+        })).expenditure;
+      } catch (error) {
+        const saved = new Error(`${error.message} The payment was saved as a draft; finish it on the Expenses page.`);
+        saved.draftId = expenditure.$id;
+        throw saved;
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: financeBudgetKeys.project(projectId) });
+      queryClient.invalidateQueries({ queryKey: logframeKeys.project(projectId) });
+    },
+  });
+}
