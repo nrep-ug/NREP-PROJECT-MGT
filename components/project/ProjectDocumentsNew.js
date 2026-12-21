@@ -8,6 +8,8 @@ import { formatDateTime } from '@/lib/date';
 import DocumentPreviewModal from './DocumentPreviewModal';
 import DocumentHistoryModal from './DocumentHistoryModal';
 import DocumentMoveModal from './DocumentMoveModal';
+import { useLogframe } from '@/hooks/useLogframe';
+import { reportFolderPath, reportTitle } from '@/lib/logframe/reportFolders';
 
 export default function ProjectDocumentsNew({ project, user, showToast, canManage: canManageProp, canUpload: canUploadProp }) {
   const [documents, setDocuments] = useState([]);
@@ -41,6 +43,13 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadCategory, setUploadCategory] = useState('other');
   const [uploadFolderId, setUploadFolderId] = useState(null);
+  // Reports are filed by logframe code: Reports › Outcome 2 › Output 2.1 › Activity 2.1.3.
+  const [uploadCode, setUploadCode] = useState('');
+  const logframe = useLogframe(project?.$id);
+  const logframeItems = logframe.data?.items || [];
+  const isReport = uploadCategory === 'report';
+  let reportPath = null;
+  try { reportPath = isReport && uploadCode ? reportFolderPath(logframeItems, uploadCode) : null; } catch { reportPath = null; }
   const [uploadIsClientVisible, setUploadIsClientVisible] = useState(false);
   const [uploadIsStaffVisible, setUploadIsStaffVisible] = useState(true);
   const [uploadStaffList, setUploadStaffList] = useState([]);
@@ -216,8 +225,26 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
       return;
     }
 
+    if (isReport && logframeItems.length && !uploadCode) {
+      showToast('Choose the logframe code this report is for, so it is filed in the right folder.', 'warning');
+      return;
+    }
+
     setUploading(true);
     try {
+      // 0. Reports: find (or create) the folder for their logframe code.
+      let reportFolderId = null;
+      if (isReport && uploadCode) {
+        const folderResponse = await authenticatedFetch(`/api/projects/${project.$id}/report-folder`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: uploadCode }),
+        });
+        const folderData = await folderResponse.json().catch(() => ({}));
+        if (!folderResponse.ok) throw new Error(folderData.error || 'The report folder could not be prepared.');
+        reportFolderId = folderData.folderId;
+      }
+
       // 1. Upload to Storage
       const docId = ID.unique();
       console.log('Uploading document with ID:', docId);
@@ -233,13 +260,13 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
           organizationId: project.organizationId,
           projectTeamId: project.projectTeamId,
           uploaderId: requesterId,
-          title: uploadTitle,
+          title: isReport ? reportTitle(uploadCode, uploadTitle) : uploadTitle,
           category: uploadCategory,
           fileId: uploadedFile.$id,
           mimeType: uploadFile.type,
           sizeBytes: uploadFile.size,
           requesterId,
-          parentFolderId: uploadFolderId || currentFolder?.$id,
+          parentFolderId: reportFolderId || uploadFolderId || currentFolder?.$id,
           isClientVisible: uploadIsClientVisible,
           isStaffVisible: uploadIsStaffVisible,
           staffList: uploadStaffList,
@@ -249,7 +276,8 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
 
       if (!response.ok) throw new Error('Failed to register document');
 
-      showToast('Document uploaded successfully!', 'success');
+      showToast(reportFolderId ? `Report filed in ${reportPath?.join(' › ') || 'its activity folder'}.` : 'Document uploaded successfully!', 'success');
+      if (reportFolderId) loadFolders();
       resetUploadForm();
       setShowUploadModal(false);
       loadDocuments();
@@ -491,6 +519,7 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
     setUploadTitle('');
     setUploadCategory('other');
     setUploadFolderId(null);
+    setUploadCode('');
     setUploadIsClientVisible(false);
     setUploadIsStaffVisible(true);
     setUploadStaffList([]);
@@ -640,8 +669,8 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
     const extension = fileName.split('.').pop()?.toLowerCase();
     const colorMap = {
       pdf: '#dc3545',
-      doc: '#357C9D',
-      docx: '#357C9D',
+      doc: '#054653',
+      docx: '#054653',
       xls: '#198754',
       xlsx: '#198754',
       ppt: '#f59e0b',
@@ -685,7 +714,7 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
           right: 0,
           bottom: 0,
           backgroundColor: 'rgba(53, 124, 157, 0.1)',
-          border: '2px dashed #357C9D',
+          border: '2px dashed #054653',
           zIndex: 100,
           display: 'flex',
           alignItems: 'center',
@@ -694,7 +723,7 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
           pointerEvents: 'none'
         }}>
           <div className="text-center p-4 bg-white rounded-3 shadow">
-            <i className="bi bi-cloud-upload" style={{ fontSize: '3rem', color: '#357C9D' }}></i>
+            <i className="bi bi-cloud-upload" style={{ fontSize: '3rem', color: '#054653' }}></i>
             <h5 className="mt-2 text-primary">Drop files to upload</h5>
           </div>
         </div>
@@ -716,8 +745,8 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
               onClick={openCreateFolderModal}
               style={{
                 backgroundColor: 'white',
-                border: '2px solid #357C9D',
-                color: '#357C9D',
+                border: '2px solid #054653',
+                color: '#054653',
                 borderRadius: '8px',
                 padding: '0.5rem 1rem',
                 fontSize: '0.875rem',
@@ -736,7 +765,7 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
               onClick={openUploadModal}
               disabled={uploading}
               style={{
-                backgroundColor: '#357C9D',
+                backgroundColor: '#054653',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
@@ -1138,7 +1167,33 @@ export default function ProjectDocumentsNew({ project, user, showToast, canManag
               </Form.Select>
             </Form.Group>
 
-            <Form.Group className="mb-3">
+            {isReport && (
+              <Form.Group className="mb-3" controlId="upload-report-code">
+                <Form.Label>Logframe code{logframeItems.length ? ' *' : ''}</Form.Label>
+                {logframeItems.length ? (
+                  <>
+                    <Form.Select value={uploadCode} onChange={(e) => setUploadCode(e.target.value)} disabled={uploading}>
+                      <option value="">Choose the outcome, output or activity it reports on…</option>
+                      {logframeItems
+                        .filter((item) => ['outcome', 'output', 'activity'].includes(item.level))
+                        .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))
+                        .map((item) => (
+                          <option key={item.$id || item.code} value={item.code}>{item.code} · {String(item.title || '').slice(0, 80)}</option>
+                        ))}
+                    </Form.Select>
+                    <Form.Text className={reportPath ? 'text-success' : 'text-muted'}>
+                      {reportPath
+                        ? <><i className="bi bi-folder2-open me-1" />Will be filed in <b>{reportPath.join(' › ')}</b>, titled “{reportTitle(uploadCode, uploadTitle || '…')}”.</>
+                        : 'Every report is filed under its logframe code, so it can always be found.'}
+                    </Form.Text>
+                  </>
+                ) : (
+                  <Form.Text className="text-muted d-block">This project has no logframe yet, so choose a folder below. Once the logframe is imported, reports are filed by code.</Form.Text>
+                )}
+              </Form.Group>
+            )}
+
+            <Form.Group className="mb-3" hidden={isReport && logframeItems.length > 0}>
               <Form.Label>Folder</Form.Label>
               <Form.Select
                 value={uploadFolderId || ''}
