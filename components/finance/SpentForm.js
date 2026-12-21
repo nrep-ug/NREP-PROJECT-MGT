@@ -6,15 +6,16 @@
  * reason there is none) and sends it for approval; Actual changes once the
  * approver clears it.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Button, Form, Spinner } from 'react-bootstrap';
 import ApproverPicker, { eligibleApprovers } from './ApproverPicker';
 import { formatCurrency, titleCase } from '@/lib/financeFormat';
+import { paymentShortfall } from '@/lib/budgetFunding';
 
 const CATEGORIES = ['personnel', 'travel', 'supplies', 'equipment', 'services', 'training', 'communications', 'venue', 'other'];
 const PAYMENT_METHODS = ['bank_transfer', 'mobile_money', 'cash', 'cheque', 'card', 'other'];
 
-export default function SpentForm({ project, budgetLine, item, staff = [], approvers = [], accountId, submitting, onSubmit, onCancel }) {
+export default function SpentForm({ project, budgetLine, budgetLines = [], item, staff = [], approvers = [], accountId, submitting, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     amount: '',
     expenseDate: new Date().toISOString().slice(0, 10),
@@ -31,6 +32,26 @@ export default function SpentForm({ project, budgetLine, item, staff = [], appro
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const needsApprover = eligibleApprovers(approvers, 'expenditure', accountId).length > 0;
 
+  // Override: a payment over what this line (or its activity budget) has left
+  // needs a reason, and when the activity budget itself is short, money moved
+  // in from other approved budgets. The approver clears it with the payment.
+  const currency = budgetLine.currency;
+  const asked = Number(form.amount) || 0;
+  const itemLeft = Number(item.total) > 0 ? Math.round((Number(item.total) - Number(item.actual || 0)) * 100) / 100 : null;
+  const lineLeft = Number(budgetLine.actualAvailableBalance ?? budgetLine.availableBalance ?? 0);
+  const overItem = itemLeft != null && asked > itemLeft ? Math.round((asked - Math.max(itemLeft, 0)) * 100) / 100 : 0;
+  const short = asked > 0 ? paymentShortfall(asked, lineLeft) : 0;
+  const needsOverride = overItem > 0 || short > 0;
+  const sources = useMemo(
+    () => budgetLines.filter((l) => l.status === 'approved' && l.$id !== budgetLine.$id && Number(l.availableBalance) > 0),
+    [budgetLines, budgetLine.$id],
+  );
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [rows, setRows] = useState([{ budgetLineId: '', amount: '' }]);
+  const [overrideComment, setOverrideComment] = useState('');
+  const setRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const moved = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
   const submit = (event) => {
     event.preventDefault();
     if (!(Number(form.amount) > 0)) return setError('Enter the amount spent.');
@@ -38,6 +59,22 @@ export default function SpentForm({ project, budgetLine, item, staff = [], appro
     if (!form.responsibleStaffId) return setError('Choose the staff member responsible.');
     if (!file && !form.missingReason.trim()) return setError('Attach the receipt, or say why there is none yet.');
     if (needsApprover && !form.assignedReviewerId) return setError('Choose who will approve it.');
+    let override = null;
+    if (needsOverride) {
+      if (!overrideOpen) return setError('This is more than the budget has left. Use the override below, or lower the amount.');
+      if (!overrideComment.trim()) return setError('Say why this payment goes over its budget.');
+      let plan = [];
+      if (short > 0) {
+        plan = rows.filter((r) => r.budgetLineId && Number(r.amount) > 0).map((r) => ({ budgetLineId: r.budgetLineId, amount: Number(r.amount) }));
+        for (const r of plan) {
+          const source = sources.find((l) => l.$id === r.budgetLineId);
+          if (source && r.amount > Number(source.availableBalance)) return setError(`${source.activityCode || source.activityName} has only ${formatCurrency(source.availableBalance, currency)} unspent.`);
+        }
+        const total = plan.reduce((s, r) => s + r.amount, 0);
+        if (total + 0.005 < short) return setError(`Move at least ${formatCurrency(short, currency)} in from other budgets (${formatCurrency(total, currency)} so far).`);
+      }
+      override = { fundingPlan: plan, comment: overrideComment.trim() };
+    }
     setError('');
     onSubmit({
       expense: {
@@ -56,6 +93,7 @@ export default function SpentForm({ project, budgetLine, item, staff = [], appro
       file,
       missingReason: form.missingReason.trim(),
       assignedReviewerId: form.assignedReviewerId,
+      override,
     });
   };
 
@@ -111,6 +149,64 @@ export default function SpentForm({ project, budgetLine, item, staff = [], appro
             <Form.Label className="fw-semibold">No receipt? Say why *</Form.Label>
             <Form.Control value={form.missingReason} onChange={set('missingReason')} maxLength={120} placeholder="e.g. Receipt with the field team, to follow" />
           </Form.Group>
+        )}
+        {needsOverride && (
+          <div className="col-12">
+            <Alert variant="warning" className="mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <span>
+                {short > 0
+                  ? <>This is <b>{formatCurrency(short, currency)}</b> more than {budgetLine.activityCode || 'this activity'} has left ({formatCurrency(Math.max(lineLeft, 0), currency)}), so it cannot be approved as it is.</>
+                  : <>This is <b>{formatCurrency(overItem, currency)}</b> over this line&apos;s budget. The activity budget still has {formatCurrency(lineLeft, currency)} unspent to cover it.</>}
+              </span>
+              {!overrideOpen && (
+                <Button size="sm" variant="outline-dark" onClick={() => setOverrideOpen(true)}>
+                  <i className="bi bi-shuffle me-1" aria-hidden="true" />Override
+                </Button>
+              )}
+            </Alert>
+            {overrideOpen && (
+              <fieldset className="border rounded p-3" style={{ borderColor: '#14B8A6' }}>
+                <legend className="fs-6 fw-semibold float-none w-auto px-1 mb-1">Override</legend>
+                {short > 0 && (
+                  <>
+                    <p className="small text-muted mb-2">
+                      Move unspent money in from other approved budgets. The moves are approved with this payment and recorded as budget reallocations, so no budget goes below zero.
+                    </p>
+                    {sources.length === 0 && <Alert variant="light" className="border small">No other approved budget has unspent money. Lower the amount instead.</Alert>}
+                    {sources.length > 0 && rows.map((row, i) => (
+                      <div className="row g-2 mb-2" key={i}>
+                        <div className="col-sm-7">
+                          <Form.Select size="sm" aria-label="Take money from" value={row.budgetLineId} onChange={(e) => setRow(i, { budgetLineId: e.target.value })}>
+                            <option value="">Take money from…</option>
+                            {sources.map((l) => (
+                              <option key={l.$id} value={l.$id}>{l.activityCode ? `${l.activityCode} · ` : ''}{l.activityName} — {formatCurrency(l.availableBalance, l.currency)} unspent</option>
+                            ))}
+                          </Form.Select>
+                        </div>
+                        <div className="col-sm-4">
+                          <Form.Control size="sm" type="number" min="0.01" step="0.01" aria-label="Amount to move" placeholder="Amount" value={row.amount} onChange={(e) => setRow(i, { amount: e.target.value })} />
+                        </div>
+                        <div className="col-sm-1 d-flex align-items-center">
+                          {rows.length > 1 && <Button size="sm" variant="link" className="p-0 text-danger" aria-label="Remove this row" onClick={() => setRows(rows.filter((_, j) => j !== i))}><i className="bi bi-x-lg" aria-hidden="true" /></Button>}
+                        </div>
+                      </div>
+                    ))}
+                    {sources.length > 0 && (
+                      <div className="d-flex justify-content-between align-items-center small mb-2">
+                        {rows.length < 4 ? <Button size="sm" variant="link" className="p-0" onClick={() => setRows([...rows, { budgetLineId: '', amount: '' }])}>+ Another budget</Button> : <span />}
+                        <span className={moved + 0.005 < short ? 'text-danger' : 'text-success'}>Moving {formatCurrency(moved, currency)} of {formatCurrency(short, currency)} needed</span>
+                      </div>
+                    )}
+                  </>
+                )}
+                <Form.Group controlId="spent-override-comment">
+                  <Form.Label className="small fw-semibold">Why does it go over? *</Form.Label>
+                  <Form.Control as="textarea" rows={2} maxLength={300} value={overrideComment} onChange={(e) => setOverrideComment(e.target.value)} placeholder="Shown to the approver and kept with the payment" />
+                </Form.Group>
+                <Button size="sm" variant="link" className="p-0 mt-2" onClick={() => { setOverrideOpen(false); setRows([{ budgetLineId: '', amount: '' }]); setOverrideComment(''); }}>Remove the override</Button>
+              </fieldset>
+            )}
+          </div>
         )}
         <div className="col-12">
           <ApproverPicker approvers={approvers} kind="expenditure" value={form.assignedReviewerId} excludeAccountId={accountId} id="spent-approver" onChange={(v) => setForm({ ...form, assignedReviewerId: v })} />

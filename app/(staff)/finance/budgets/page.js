@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Form, Modal, Spinner, Table } from 'react-bootstrap';
 import AppLayout from '@/components/AppLayout';
 import BudgetLineForm from '@/components/finance/BudgetLineForm';
+import { overTotalBy } from '@/lib/budgetFunding';
 import LogframeBudgetSetup from '@/components/finance/LogframeBudgetSetup';
 import BudgetProposalDetail from '@/components/finance/BudgetProposalDetail';
 import ActivityStructureManager from '@/components/finance/ActivityStructureManager';
@@ -246,6 +247,7 @@ function ActivityBudgetsContent() {
           <BudgetProposalDetail
             line={detailLine}
             actor={finance.actor}
+            overTotalBy={overTotalBy(detailLine, allLines, project?.budgetAmount)}
             onValidate={validateProposal}
             submitting={deciding}
             readOnlyReason={detailLine.status === 'submitted' && detailLine.createdBy === finance.actor.accountId ? 'You prepared this proposal — it must be validated and approved by someone else.' : null}
