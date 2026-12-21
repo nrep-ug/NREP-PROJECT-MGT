@@ -107,8 +107,13 @@ export default function CleanCookingTab({ project, user, showToast }) {
   }
 
   const access = status.data.access || {};
+  // Everyone sees the dashboard; other sections only when assigned (lib/cleanCooking/sectionAccess.js).
+  const allowed = ['dashboard', ...(access.sections || [])];
+  const shown = allowed.includes(section) ? section : 'dashboard';
+  // Someone given a section may add and edit in it; deleting stays with owners/managers.
+  const panelAccess = { ...access, canWrite: Boolean(access.canWrite || access.canContribute) };
 
-  const picker = <PeriodPicker period={period} onChange={setPeriod} projectStart={project.startDate} undated={UNDATED.includes(section)} />;
+  const picker = <PeriodPicker period={period} onChange={setPeriod} projectStart={project.startDate} undated={UNDATED.includes(shown)} />;
 
   return (
     <div className={styles.root}>
@@ -119,12 +124,12 @@ export default function CleanCookingTab({ project, user, showToast }) {
           <p className={styles.subtitle}>Electric pressure cooker sales, the champions working in each district, and clean cooking hubs around the country.</p>
         </div>
         <nav className={styles.subnav} aria-label="Clean Cooking sections">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => allowed.includes(s.key)).map((s) => (
             <button
               key={s.key}
               type="button"
-              className={`${styles.subnavButton} ${section === s.key ? styles.subnavActive : ''}`}
-              aria-current={section === s.key ? 'page' : undefined}
+              className={`${styles.subnavButton} ${shown === s.key ? styles.subnavActive : ''}`}
+              aria-current={shown === s.key ? 'page' : undefined}
               onClick={() => setSection(s.key)}
             >
               <i className={`bi ${s.icon}`} />{s.label}
@@ -133,15 +138,15 @@ export default function CleanCookingTab({ project, user, showToast }) {
         </nav>
       </div>
 
-      {section !== 'dashboard' && <div className={styles.topBar}>{picker}</div>}
-      {section === 'dashboard' && <CleanCookingDashboard projectId={project.$id} projectCode={project.code} period={period} periodPicker={picker} onNavigate={setSection} />}
-      {section === 'participants' && <ParticipantsPanel projectId={project.$id} period={period} userId={user?.authUser?.$id} access={access} showToast={showToast} initialActivity={initialActivity} />}
-      {section === 'field' && <FieldReportsPanel projectId={project.$id} period={period} access={access} showToast={showToast} />}
-      {section === 'figures' && <MarketFiguresPanel projectId={project.$id} period={period} />}
-      {section === 'sales' && <CompanySalesPanel projectId={project.$id} period={period} access={access} showToast={showToast} />}
-      {section === 'companies' && <CompaniesPanel projectId={project.$id} access={access} showToast={showToast} />}
-      {section === 'champions' && <ChampionsPanel projectId={project.$id} access={access} showToast={showToast} />}
-      {section === 'hubs' && <HubsPanel projectId={project.$id} access={access} showToast={showToast} />}
+      {shown !== 'dashboard' && <div className={styles.topBar}>{picker}</div>}
+      {shown === 'dashboard' && <CleanCookingDashboard projectId={project.$id} projectCode={project.code} period={period} periodPicker={picker} onNavigate={setSection} />}
+      {shown === 'participants' && <ParticipantsPanel projectId={project.$id} period={period} userId={user?.authUser?.$id} access={panelAccess} showToast={showToast} initialActivity={initialActivity} />}
+      {shown === 'field' && <FieldReportsPanel projectId={project.$id} period={period} access={panelAccess} showToast={showToast} />}
+      {shown === 'figures' && <MarketFiguresPanel projectId={project.$id} period={period} />}
+      {shown === 'sales' && <CompanySalesPanel projectId={project.$id} period={period} access={panelAccess} showToast={showToast} />}
+      {shown === 'companies' && <CompaniesPanel projectId={project.$id} access={panelAccess} showToast={showToast} />}
+      {shown === 'champions' && <ChampionsPanel projectId={project.$id} access={panelAccess} showToast={showToast} />}
+      {shown === 'hubs' && <HubsPanel projectId={project.$id} access={panelAccess} showToast={showToast} />}
     </div>
   );
 }

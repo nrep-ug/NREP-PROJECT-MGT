@@ -18,7 +18,7 @@ export const PATCH = ccHandler('write', async ({ request, params }) => {
   }
   const company = await adminDatabases.updateDocument(DB_ID, CC.COMPANIES, params.companyId, fields);
   return { company };
-});
+}, { section: 'companies' });
 
 export const DELETE = ccHandler('manage', async ({ params }) => {
   await getProjectDocument(CC.COMPANIES, params.companyId, params.projectId, 'Company');
@@ -31,4 +31,4 @@ export const DELETE = ccHandler('manage', async ({ params }) => {
   }
   await adminDatabases.deleteDocument(DB_ID, CC.COMPANIES, params.companyId);
   return { success: true };
-});
+}, { section: 'companies' });

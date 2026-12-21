@@ -20,7 +20,7 @@ export const GET = ccHandler('read', async ({ params }) => {
       .map((c) => ({ ...c, totalQuantity: totals.get(c.$id) || 0 }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
-});
+}, { section: ['companies', 'sales'] });
 
 export const POST = ccHandler('write', async ({ request, context, params }) => {
   const fields = companyFields(await readBody(request));
@@ -36,4 +36,4 @@ export const POST = ccHandler('write', async ({ request, context, params }) => {
     createdBy: context.accountId,
   });
   return { company };
-}, { status: 201 });
+}, { status: 201, section: 'companies' });

@@ -592,3 +592,6 @@ section[data-collapsed] { height: auto; align-self: start; }
   .recharts-wrapper, .recharts-surface { max-width: 100% !important; height: auto !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Lets a flex child shrink so long text wraps instead of pushing past its card. */
+.min-w-0 { min-width: 0 !important; }

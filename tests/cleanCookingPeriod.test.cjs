@@ -97,3 +97,30 @@ test('calendar periods: exact days from the date picker', () => {
   assert.equal(inside.length, 1);
   assert.deepEqual(partly, { records: 1, quantity: 7 });
 });
+
+test('calendar picker: quick choices for a year', () => {
+  const { yearChoices } = require('../lib/cleanCooking/period');
+  const q = yearChoices(2025);
+  assert.deepEqual(q.quarters.map((c) => c.short), ['Dec–Feb', 'Mar–May', 'Jun–Aug', 'Sep–Nov']);
+  assert.equal(q.quarters[0].period.label, 'Dec 2024 – Feb 2025');
+  assert.equal(q.quarters[2].period.value, '2025-06..2025-08');
+  assert.deepEqual(q.years.map((c) => c.period.label), ['2025', 'FY 2024/25', 'FY 2025/26']);
+});
+
+test('calendar picker: two clicks in any order make a range', () => {
+  const { rangeOf } = require('../lib/cleanCooking/period');
+  assert.equal(rangeOf('2025-08', '2025-03').label, 'Mar–Aug 2025');
+  assert.equal(rangeOf('2025-06', '2025-06').label, 'Jun 2025');
+  assert.equal(rangeOf('2025-07-20', '2025-06-15').label, '15 Jun – 20 Jul 2025');
+  assert.equal(rangeOf('2025-06', 'bad'), null);
+});
+
+test('calendar picker: day grid starts on Monday with blanks before the 1st', () => {
+  const { dayGrid } = require('../lib/cleanCooking/period');
+  const weeks = dayGrid('2025-06'); // 1 June 2025 is a Sunday
+  assert.equal(weeks[0].length, 7);
+  assert.deepEqual(weeks[0].slice(0, 7), [null, null, null, null, null, null, '2025-06-01']);
+  assert.equal(weeks.flat().filter(Boolean).length, 30);
+  assert.equal(weeks.at(-1).filter(Boolean).at(-1), '2025-06-30');
+  assert.ok(weeks.every((w) => w.length === 7));
+});

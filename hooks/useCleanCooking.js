@@ -17,6 +17,7 @@ export const cleanCookingKeys = {
   marketFigures: (projectId) => ['clean-cooking', projectId, 'market-figures'],
   participants: (projectId) => ['clean-cooking', projectId, 'participants'],
   dataOwners: (projectId) => ['clean-cooking', projectId, 'data-owners'],
+  sectionAccess: (projectId) => ['clean-cooking', projectId, 'section-access'],
 };
 
 async function request(url, options = {}) {
@@ -103,5 +104,14 @@ export function useCleanCookingMutation(projectId) {
       if (variables?.skipInvalidate) return;
       queryClient.invalidateQueries({ queryKey: cleanCookingKeys.all(projectId) });
     },
+  });
+}
+
+/** Team members and the Clean Cooking sections each may open (leads and admins only). Save with useCleanCookingMutation: { path: '/section-access', method: 'PUT', body: { accountId, sections } }. */
+export function useSectionAccess(projectId, enabled = true) {
+  return useQuery({
+    queryKey: cleanCookingKeys.sectionAccess(projectId),
+    enabled: Boolean(projectId) && enabled,
+    queryFn: () => request(`${base(projectId)}/section-access`),
   });
 }

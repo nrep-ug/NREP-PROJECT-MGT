@@ -31,7 +31,7 @@ export const GET = ccHandler('read', async ({ params, access }) => {
         : undefined,
     })),
   };
-});
+}, { section: 'champions' });
 
 export const POST = ccHandler('write', async ({ request, context, params }) => {
   const fields = championFields(await readBody(request));
@@ -48,4 +48,4 @@ export const POST = ccHandler('write', async ({ request, context, params }) => {
     createdBy: context.accountId,
   });
   return { champion };
-}, { status: 201 });
+}, { status: 201, section: 'champions' });

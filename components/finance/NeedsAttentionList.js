@@ -56,12 +56,12 @@ export default function NeedsAttentionList({ projectId = null, limit = 5 }) {
           href={item.href}
           className="text-reset text-decoration-none d-flex justify-content-between align-items-center gap-3 py-2 border-bottom"
         >
-          <div className="min-w-0">
-            <div className="d-flex align-items-center gap-2 mb-1">
+          <div className="min-w-0 flex-grow-1">
+            <div className="d-flex align-items-start gap-2 mb-1">
               <span className={`${uiStyles.statusBadge} ${uiStyles[SEVERITY_TONE[item.severity] || 'statusNeutral']}`}>
                 {item.severity}
               </span>
-              <strong className="text-truncate">{item.title}</strong>
+              <strong className="text-break">{item.title}</strong>
             </div>
             {(item.projectName || item.activityName) && (
               <small className="text-muted">
@@ -72,7 +72,7 @@ export default function NeedsAttentionList({ projectId = null, limit = 5 }) {
             )}
           </div>
           {item.amount !== undefined && item.currency && (
-            <span className="fw-semibold text-nowrap">{formatCurrency(item.amount, item.currency)}</span>
+            <span className="fw-semibold text-nowrap flex-shrink-0">{formatCurrency(item.amount, item.currency)}</span>
           )}
         </Link>
       ))}

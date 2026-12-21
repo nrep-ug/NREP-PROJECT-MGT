@@ -20,7 +20,7 @@ export const GET = ccHandler('read', async ({ params }) => {
   }
   hubs.sort((a, b) => a.district.localeCompare(b.district) || a.name.localeCompare(b.name));
   return { hubs, summary: summarizeHubs(hubs) };
-});
+}, { section: 'hubs' });
 
 export const POST = ccHandler('write', async ({ request, context, params, access }) => {
   const fields = hubFields(await readBody(request));
@@ -32,4 +32,4 @@ export const POST = ccHandler('write', async ({ request, context, params, access
     createdBy: context.accountId,
   });
   return { hub };
-}, { status: 201 });
+}, { status: 201, section: 'hubs' });

@@ -27,4 +27,4 @@ export const PATCH = ccHandler('manage', async ({ request, context, params }) =>
     verifiedAt: new Date().toISOString(),
   });
   return { sale };
-});
+}, { section: 'field' });

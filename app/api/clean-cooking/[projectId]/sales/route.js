@@ -15,7 +15,7 @@ export const GET = ccHandler('read', async ({ request, params }) => {
   if (companyId) queries.push(Query.equal('companyId', companyId));
   const sales = await listAll(CC.COMPANY_SALES, queries);
   return { sales };
-});
+}, { section: 'sales' });
 
 export const POST = ccHandler('write', async ({ request, context, params }) => {
   const fields = saleFields(await readBody(request));
@@ -29,4 +29,4 @@ export const POST = ccHandler('write', async ({ request, context, params }) => {
     createdBy: context.accountId,
   });
   return { sale };
-}, { status: 201 });
+}, { status: 201, section: 'sales' });

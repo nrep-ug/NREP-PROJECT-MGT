@@ -63,7 +63,7 @@ export const POST = ccHandler('manage', async ({ params }) => {
   await adminUsers.updateLabels(user.$id, [FIELD_LABEL]);
   await adminDatabases.updateDocument(DB_ID, CC.CHAMPIONS, champion.$id, { accountId: user.$id });
   return { created: true, login: localPhone(champion.phone), password };
-}, { status: 201 });
+}, { status: 201, section: 'champions' });
 
 export const DELETE = ccHandler('manage', async ({ params }) => {
   const champion = await getProjectDocument(CC.CHAMPIONS, params.championId, params.projectId, 'Champion');
@@ -75,4 +75,4 @@ export const DELETE = ccHandler('manage', async ({ params }) => {
   await adminUsers.updateStatus(user.$id, false);
   await adminUsers.deleteSessions(user.$id);
   return { disabled: true };
-});
+}, { section: 'champions' });

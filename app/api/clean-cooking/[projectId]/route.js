@@ -11,7 +11,7 @@ import { CLEAN_COOKING_MODULE_KEY, PARTICIPANT_LOG_MODULE_KEY } from '@/lib/clea
 export const GET = ccHandler('read', async ({ params, access }) => ({
   enabled: await isModuleEnabled(params.projectId),
   participantLog: await isModuleEnabled(params.projectId, [PARTICIPANT_LOG_MODULE_KEY]),
-  access: { canContribute: access.canContribute, canWrite: access.canWrite, canManage: access.canManage },
+  access: { canContribute: access.canContribute, canWrite: access.canWrite, canManage: access.canManage, fullAccess: access.fullAccess, sections: access.sections },
 }), { requireEnabled: false });
 
 export const POST = ccHandler('manage', async ({ request, context, params }) => {
