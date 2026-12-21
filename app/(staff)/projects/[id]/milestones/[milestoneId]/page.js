@@ -3,7 +3,11 @@
 import { authenticatedFetch } from '@/lib/apiClient';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, Button, Row, Col, Badge, Alert, Table, ProgressBar, Dropdown, Modal } from 'react-bootstrap';
+import { Button, Row, Col, Badge, Alert, Table, ProgressBar, Dropdown, Modal } from 'react-bootstrap';
+import PageHeader from '@/components/ui/PageHeader';
+import SectionCard from '@/components/ui/SectionCard';
+import MetricCard from '@/components/ui/MetricCard';
+import EmptyState from '@/components/ui/EmptyState';
 import { useAuth } from '@/hooks/useAuth';
 import { databases, COLLECTIONS, DB_ID, Query } from '@/lib/appwriteClient';
 import { useProjectComponents } from '@/hooks/useProjects';
@@ -254,392 +258,173 @@ export default function MilestoneDetailPage() {
     <AppLayout user={user}>
       <Toast toast={toast} onClose={hideToast} />
 
-      {/* Header */}
-      <div className="mb-4">
-        <div className="d-flex justify-content-between align-items-start">
-          <div className="flex-grow-1">
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                onClick={() => router.push(`/projects/${project.$id}?tab=milestones`)}
-              >
-                <i className="bi bi-arrow-left me-1"></i>
-                Back
+      {/* Header: same layout as Finance and Clean Cooking. */}
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0 mb-2 text-decoration-none"
+        onClick={() => router.push(`/projects/${project.$id}?tab=milestones`)}
+      >
+        <i className="bi bi-arrow-left me-1"></i>
+        {project.code ? `${project.code} · Activities` : 'Activities'}
+      </Button>
+      <PageHeader
+        eyebrow={<>{milestone.logframeItemId ? `Activity ${milestone.activityCode} · from the logframe` : 'Activity'} <Badge bg={getStatusColor(milestone.status)} className="text-uppercase ms-1 align-middle">{milestone.status}</Badge></>}
+        title={milestone.name}
+        description={<>{project.name} · Responsible: <strong>{peopleText(peopleNames, milestone.assignedTo) || 'nobody yet'}</strong></>}
+        actions={canUpdateStatus() ? (
+          <>
+            <Dropdown>
+              <Dropdown.Toggle variant="secondary" size="sm">
+                <i className="bi bi-arrow-repeat me-1"></i>
+                Update status
+              </Dropdown.Toggle>
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={() => handleQuickStatusUpdate('open')} active={milestone.status === 'open'}>
+                  <i className="bi bi-flag me-2"></i>Open
+                </Dropdown.Item>
+                <Dropdown.Item onClick={() => handleQuickStatusUpdate('reached')} active={milestone.status === 'reached'}>
+                  <i className="bi bi-flag-fill text-success me-2"></i>Reached
+                </Dropdown.Item>
+                <Dropdown.Item onClick={() => handleQuickStatusUpdate('closed')} active={milestone.status === 'closed'} disabled={hasIncompleteTasks()}>
+                  <i className="bi bi-archive me-2"></i>Closed
+                  {hasIncompleteTasks() && <small className="d-block text-muted" style={{ fontSize: '0.7rem' }}>(Complete all tasks first)</small>}
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+            {canEdit() && (
+              <Button variant="primary" size="sm" onClick={() => router.push(`/projects/${project.$id}/milestones/${milestone.$id}/edit`)}>
+                <i className="bi bi-pencil me-1"></i>Edit
               </Button>
-              <Badge bg={getStatusColor(milestone.status)} className="text-uppercase">
-                {milestone.status}
-              </Badge>
-            </div>
-            <h2 className="mb-1">
-              <i className="bi bi-flag me-2"></i>
-              {milestone.name}
-            </h2>
-            <p className="text-muted mb-0">
-              Project: <strong>{project.name}</strong> ({project.code})
-            </p>
-            <p className="text-muted mb-0">
-              Responsible: <strong>{peopleText(peopleNames, milestone.assignedTo) || 'nobody yet'}</strong>
-              {milestone.logframeItemId && <> · From the logframe, activity {milestone.activityCode}</>}
-            </p>
+            )}
+            {canDelete() && (
+              <Button variant="outline-danger" size="sm" onClick={() => setShowDeleteModal(true)}>
+                <i className="bi bi-trash me-1"></i>Delete
+              </Button>
+            )}
+          </>
+        ) : null}
+      />
+
+      {/* Task numbers */}
+      <Row className="g-3 mb-4">
+        <Col sm={6} xl={3}><MetricCard tone="teal" label="Tasks" value={stats.total} hint={stats.total ? `${progress}% done · ${totalHours} hours estimated` : 'No tasks yet'} icon="bi-list-task" /></Col>
+        <Col sm={6} xl={3}><MetricCard tone="blue" label="In progress" value={stats.inProgress} icon="bi-arrow-clockwise" /></Col>
+        <Col sm={6} xl={3}><MetricCard tone={stats.blocked ? 'red' : 'green'} label="Blocked" value={stats.blocked} icon="bi-x-octagon" /></Col>
+        <Col sm={6} xl={3}><MetricCard tone="green" label="Completed" value={stats.done} hint={stats.total ? `${stats.done} of ${stats.total}` : undefined} icon="bi-check-circle" /></Col>
+      </Row>
+
+      {tasks.length > 0 && (
+        <SectionCard className="mb-4">
+          <div className="d-flex justify-content-between align-items-center mb-2">
+            <span className="fw-semibold">Overall progress</span>
+            <span className="fw-semibold">{progress}%</span>
           </div>
-          {canUpdateStatus() && (
-            <div className="d-flex gap-2">
-              <Dropdown>
-                <Dropdown.Toggle variant="outline-primary" size="sm">
-                  <i className="bi bi-arrow-repeat me-1"></i>
-                  Update Status
-                </Dropdown.Toggle>
-                <Dropdown.Menu>
-                  <Dropdown.Item
-                    onClick={() => handleQuickStatusUpdate('open')}
-                    active={milestone.status === 'open'}
-                  >
-                    <i className={`bi bi-flag text-primary me-2`}></i>
-                    Open
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    onClick={() => handleQuickStatusUpdate('reached')}
-                    active={milestone.status === 'reached'}
-                  >
-                    <i className={`bi bi-flag-fill text-success me-2`}></i>
-                    Reached
-                  </Dropdown.Item>
-                  <Dropdown.Item
-                    onClick={() => handleQuickStatusUpdate('closed')}
-                    active={milestone.status === 'closed'}
-                    disabled={hasIncompleteTasks()}
-                  >
-                    <i className={`bi bi-archive text-secondary me-2`}></i>
-                    Closed
-                    {hasIncompleteTasks() && (
-                      <small className="d-block text-muted" style={{ fontSize: '0.7rem' }}>
-                        (Complete all tasks first)
-                      </small>
-                    )}
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown>
-
-              {canEdit() && <Button
-                variant="primary"
-                size="sm"
-                onClick={() => router.push(`/projects/${project.$id}/milestones/${milestone.$id}/edit`)}
-              >
-                <i className="bi bi-pencil me-1"></i>
-                Edit
-              </Button>}
-
-              {canDelete() && (
-                <Button
-                  variant="outline-danger"
-                  size="sm"
-                  onClick={() => setShowDeleteModal(true)}
-                >
-                  <i className="bi bi-trash me-1"></i>
-                  Delete
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+          <ProgressBar now={progress} variant={progress === 100 ? 'success' : 'primary'} style={{ height: '10px' }} />
+        </SectionCard>
+      )}
 
       <ActivityPeopleReached projectId={project.$id} activityId={milestone.$id} logframeCode={milestone.logframeItemId ? milestone.activityCode : null} />
 
-      {/* Progress Section */}
-      {tasks.length > 0 && (
-        <Card className="border-0 shadow-sm mb-4">
-          <Card.Body>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <h6 className="mb-0">Overall Progress</h6>
-              <Badge bg="primary" pill>{progress}%</Badge>
-            </div>
-            <ProgressBar
-              now={progress}
-              variant={progress === 100 ? 'success' : progress > 50 ? 'primary' : 'warning'}
-              style={{ height: '10px' }}
-            />
-            <div className="d-flex justify-content-between mt-2">
-              <small className="text-muted">{stats.done} of {stats.total} tasks completed</small>
-              <small className="text-muted">{totalHours} hours estimated</small>
-            </div>
-          </Card.Body>
-        </Card>
-      )}
-
-      {/* Statistics Cards */}
-      <Row className="mb-4">
-        <Col md={3} className="mb-3">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Body className="text-center">
-              <div className="mb-2">
-                <i className="bi bi-list-task" style={{ fontSize: '2rem', color: '#6c757d' }}></i>
-              </div>
-              <h3 className="mb-1">{stats.total}</h3>
-              <div className="text-muted small">Total Tasks</div>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col md={3} className="mb-3">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Body className="text-center">
-              <div className="mb-2">
-                <i className="bi bi-arrow-clockwise" style={{ fontSize: '2rem', color: '#2563EB' }}></i>
-              </div>
-              <h3 className="mb-1">{stats.inProgress}</h3>
-              <div className="text-muted small">In Progress</div>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col md={3} className="mb-3">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Body className="text-center">
-              <div className="mb-2">
-                <i className="bi bi-x-octagon" style={{ fontSize: '2rem', color: '#dc3545' }}></i>
-              </div>
-              <h3 className="mb-1">{stats.blocked}</h3>
-              <div className="text-muted small">Blocked</div>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col md={3} className="mb-3">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Body className="text-center">
-              <div className="mb-2">
-                <i className="bi bi-check-circle-fill" style={{ fontSize: '2rem', color: '#198754' }}></i>
-              </div>
-              <h3 className="mb-1">{stats.done}</h3>
-              <div className="text-muted small">Completed</div>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Activity Schedule Details & Tasks */}
-      {/* Two halves, so the edges line up with the four cards above. */}
-      <Row>
-        <Col lg={6} className="mb-4">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Header className="bg-white d-flex align-items-center" style={{ minHeight: '3.5rem' }}>
-              <h5 className="mb-0">Activity Schedule Details</h5>
-            </Card.Header>
-            <Card.Body>
-              {milestone.description && (
-                <div className="mb-4">
-                  <h6 className="text-muted mb-2">Description</h6>
-                  <p style={{ whiteSpace: 'pre-wrap' }}>{milestone.description}</p>
-                </div>
-              )}
-
+      {/* Details and tasks: two halves, edges in line with the cards above. */}
+      <Row className="g-4 mb-4">
+        <Col lg={6} className="d-flex flex-column gap-4">
+          <SectionCard title="Details">
+            {milestone.description && (
               <div className="mb-3">
-                <h6 className="text-muted mb-2">Start Date</h6>
-                <p className="mb-0">
-                  {milestone.startDate ? (
-                    <>
-                      <i className="bi bi-calendar-event me-2 text-primary"></i>
-                      {formatDate(milestone.startDate)}
-                    </>
-                  ) : (
-                    <span className="text-muted fst-italic">Not set</span>
-                  )}
-                </p>
+                <div className="small text-muted mb-1">Description</div>
+                <p className="mb-0" style={{ whiteSpace: 'pre-wrap' }}>{milestone.description}</p>
               </div>
-
-              <div className="mb-3">
-                <h6 className="text-muted mb-2">Due Date</h6>
-                <p className="mb-0">
-                  {milestone.dueDate ? (
-                    <>
-                      <i className="bi bi-calendar-check me-2 text-danger"></i>
-                      {formatDate(milestone.dueDate)}
-                    </>
-                  ) : (
-                    <span className="text-muted fst-italic">Not set</span>
-                  )}
-                </p>
-              </div>
-
+            )}
+            <Row className="g-3">
+              <Col sm={6}>
+                <div className="small text-muted mb-1">Start date</div>
+                {milestone.startDate ? <><i className="bi bi-calendar-event me-2"></i>{formatDate(milestone.startDate)}</> : <span className="text-muted fst-italic">Not set</span>}
+              </Col>
+              <Col sm={6}>
+                <div className="small text-muted mb-1">Due date</div>
+                {milestone.dueDate ? <><i className="bi bi-calendar-check me-2"></i>{formatDate(milestone.dueDate)}</> : <span className="text-muted fst-italic">Not set</span>}
+              </Col>
               {milestone.actualDueDate && (
-                <div className="mb-3">
-                  <h6 className="text-muted mb-2">Actual Completion Date</h6>
-                  <p className="mb-0">
-                    <i className="bi bi-calendar-check-fill me-2 text-success"></i>
-                    {formatDate(milestone.actualDueDate)}
-                  </p>
-                </div>
+                <Col sm={6}>
+                  <div className="small text-muted mb-1">Completed on</div>
+                  <i className="bi bi-calendar-check-fill me-2 text-success"></i>{formatDate(milestone.actualDueDate)}
+                </Col>
               )}
-
-              <div>
-                <h6 className="text-muted mb-2">Status</h6>
-                <Badge bg={getStatusColor(milestone.status)} className="text-uppercase">
-                  {milestone.status}
-                </Badge>
-              </div>
-
-              {milestone.components && milestone.components.length > 0 && (
-                <div className="mt-4 pt-3 border-top">
-                  <h6 className="text-muted mb-3 small fw-bold text-uppercase">Related Components</h6>
-                  <div className="d-flex flex-wrap gap-2">
-                    {milestone.components.map(componentId => {
-                      const component = projectComponents.find(c => c.$id === componentId);
-                      return component ? (
-                        <div
-                          key={componentId}
-                          onClick={() => router.push(`/projects/${project.$id}/components/${component.$id}`)}
-                          className="d-flex align-items-center gap-2 px-3 py-2 rounded-3 border bg-light text-decoration-none"
-                          style={{
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease',
-                            borderLeft: '4px solid #0ea5e9 !important'
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = '#e0f2fe';
-                            e.currentTarget.style.transform = 'translateY(-2px)';
-                            e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = '#f8f9fa';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = 'none';
-                          }}
-                        >
-                          <i className="bi bi-box-seam text-primary fs-5"></i>
-                          <div>
-                            <div className="fw-semibold text-dark" style={{ fontSize: '0.9rem' }}>{component.name}</div>
-                          </div>
-                          <i className="bi bi-chevron-right text-muted ms-2" style={{ fontSize: '0.8rem' }}></i>
-                        </div>
-                      ) : null;
-                    })}
-                  </div>
+              <Col sm={6}>
+                <div className="small text-muted mb-1">Last updated</div>
+                {milestone.$updatedAt ? formatDate(milestone.$updatedAt) : 'Unknown'}
+                <div className="small text-muted">Created {milestone.$createdAt ? formatDate(milestone.$createdAt) : 'unknown'}</div>
+              </Col>
+            </Row>
+            {milestone.components && milestone.components.length > 0 && (
+              <div className="mt-4 pt-3 border-top">
+                <div className="small text-muted mb-2">Related components</div>
+                <div className="d-flex flex-wrap gap-2">
+                  {milestone.components.map((componentId) => {
+                    const component = projectComponents.find((c) => c.$id === componentId);
+                    return component ? (
+                      <Button
+                        key={componentId}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => router.push(`/projects/${project.$id}/components/${component.$id}`)}
+                      >
+                        <i className="bi bi-box-seam me-1"></i>{component.name}<i className="bi bi-chevron-right ms-1 small"></i>
+                      </Button>
+                    ) : null;
+                  })}
                 </div>
-              )}
-            </Card.Body>
-          </Card>
-
-          <Card className="border-0 shadow-sm">
-            <Card.Header className="bg-white">
-              <h5 className="mb-0">Timeline</h5>
-            </Card.Header>
-            <Card.Body>
-              <div className="mb-3">
-                <small className="text-muted d-block mb-1">Created</small>
-                <small>{milestone.$createdAt ? formatDate(milestone.$createdAt) : 'Unknown'}</small>
               </div>
-              <div>
-                <small className="text-muted d-block mb-1">Last Updated</small>
-                <small>{milestone.$updatedAt ? formatDate(milestone.$updatedAt) : 'Unknown'}</small>
-              </div>
-            </Card.Body>
-          </Card>
+            )}
+          </SectionCard>
         </Col>
 
-        <Col lg={6} className="mb-4">
-          <Card className="border-0 shadow-sm h-100">
-            <Card.Header className="bg-white d-flex justify-content-between align-items-center" style={{ minHeight: '3.5rem' }}>
-              <h5 className="mb-0">Linked Tasks ({tasks.length})</h5>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  const params = new URLSearchParams({
-                    milestoneId: milestone.$id,
-                  });
-                  router.push(`/projects/${project.$id}/tasks/new?${params.toString()}`);
-                }}
-              >
-                <i className="bi bi-plus-circle me-1"></i>
-                Add Task
+        <Col lg={6}>
+          <SectionCard
+            title={`Tasks (${tasks.length})`}
+            flush
+            className="h-100"
+            action={(
+              <Button size="sm" variant="primary" onClick={() => router.push(`/projects/${project.$id}/tasks/new?${new URLSearchParams({ milestoneId: milestone.$id }).toString()}`)}>
+                <i className="bi bi-plus-lg me-1"></i>Add task
               </Button>
-            </Card.Header>
-            <Card.Body className="p-0">
-              {tasks.length === 0 ? (
-                <div className="text-center py-5">
-                  <div className="mb-3">
-                    <i className="bi bi-inbox" style={{ fontSize: '3rem', opacity: 0.3 }}></i>
-                  </div>
-                  <h6>No Tasks Yet</h6>
-                  <p className="text-muted mb-3">Create tasks to track work for this Activity Schedule</p>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      const params = new URLSearchParams({
-                        milestoneId: milestone.$id,
-                      });
-                      router.push(`/projects/${project.$id}/tasks/new?${params.toString()}`);
-                    }}
-                  >
-                    <i className="bi bi-plus-circle me-2"></i>
-                    Create Task
-                  </Button>
-                </div>
-              ) : (
-                <div className="table-responsive">
-                  <Table hover className="mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th>Task</th>
-                        <th>Status</th>
-                        <th>Priority</th>
-                        <th>Due Date</th>
-                        <th>Hours</th>
-                        <th>Assigned</th>
+            )}
+          >
+            {tasks.length === 0 ? (
+              <EmptyState icon="bi-inbox" title="No tasks yet" text="Add tasks to track the work for this activity." />
+            ) : (
+              <div className="table-responsive">
+                <Table hover className="mb-0">
+                  <thead>
+                    <tr>
+                      <th>Task</th>
+                      <th>Status</th>
+                      <th>Priority</th>
+                      <th>Due</th>
+                      <th className="text-end">Hours</th>
+                      <th className="text-end">People</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tasks.map((task) => (
+                      <tr key={task.$id} style={{ cursor: 'pointer' }} onClick={() => router.push(`/projects/${project.$id}/tasks/${task.$id}`)}>
+                        <td>
+                          <strong>{task.title}</strong>
+                          {task.description && <div className="small text-muted text-truncate" style={{ maxWidth: '300px' }}>{task.description}</div>}
+                        </td>
+                        <td><Badge bg={getTaskStatusColor(task.status)} className="text-uppercase" style={{ fontSize: '0.7rem' }}>{task.status.replace('_', ' ')}</Badge></td>
+                        <td><Badge bg={getPriorityColor(task.priority)} style={{ fontSize: '0.7rem' }}>{task.priority}</Badge></td>
+                        <td>{task.dueDate ? <small>{formatDate(task.dueDate)}</small> : <small className="text-muted">-</small>}</td>
+                        <td className="text-end"><small>{task.estimatedHours || 0}h</small></td>
+                        <td className="text-end">{task.assignedTo?.length ? <Badge bg="light" text="dark" pill>{task.assignedTo.length}</Badge> : <small className="text-muted">-</small>}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {tasks.map((task) => (
-                        <tr
-                          key={task.$id}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => router.push(`/projects/${project.$id}/tasks/${task.$id}`)}
-                        >
-                          <td>
-                            <strong>{task.title}</strong>
-                            {task.description && (
-                              <div className="small text-muted text-truncate" style={{ maxWidth: '300px' }}>
-                                {task.description}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <Badge bg={getTaskStatusColor(task.status)} className="text-uppercase" style={{ fontSize: '0.7rem' }}>
-                              {task.status.replace('_', ' ')}
-                            </Badge>
-                          </td>
-                          <td>
-                            <Badge bg={getPriorityColor(task.priority)} style={{ fontSize: '0.7rem' }}>
-                              {task.priority}
-                            </Badge>
-                          </td>
-                          <td>
-                            {task.dueDate ? (
-                              <small>{formatDate(task.dueDate)}</small>
-                            ) : (
-                              <small className="text-muted">-</small>
-                            )}
-                          </td>
-                          <td>
-                            <small>{task.estimatedHours || 0}h</small>
-                          </td>
-                          <td>
-                            {task.assignedTo && task.assignedTo.length > 0 ? (
-                              <Badge bg="light" text="dark" pill>
-                                {task.assignedTo.length}
-                              </Badge>
-                            ) : (
-                              <small className="text-muted">-</small>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
-              )}
-            </Card.Body>
-          </Card>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+            )}
+          </SectionCard>
         </Col>
       </Row>
 

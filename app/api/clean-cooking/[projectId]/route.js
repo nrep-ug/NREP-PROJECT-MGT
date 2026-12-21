@@ -1,26 +1,30 @@
 /**
  * Clean Cooking module status for a project.
- * GET:  { enabled, access } — used by the project page to show the tab.
- * POST: enable the module on this project (organization admins only).
+ * GET:  { enabled, participantLog, access } — used by the project page to show the tabs.
+ * POST: enable Clean Cooking on this project, or with { module: 'participant_log' }
+ *       only the participant log and People reached (organization admins only).
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, ccHandler, HttpError, isModuleEnabled } from '@/lib/cleanCooking/service';
-import { CLEAN_COOKING_MODULE_KEY } from '@/lib/cleanCooking/schema.cjs';
+import { CLEAN_COOKING_MODULE_KEY, PARTICIPANT_LOG_MODULE_KEY } from '@/lib/cleanCooking/schema.cjs';
 
 export const GET = ccHandler('read', async ({ params, access }) => ({
   enabled: await isModuleEnabled(params.projectId),
+  participantLog: await isModuleEnabled(params.projectId, [PARTICIPANT_LOG_MODULE_KEY]),
   access: { canContribute: access.canContribute, canWrite: access.canWrite, canManage: access.canManage },
 }), { requireEnabled: false });
 
-export const POST = ccHandler('manage', async ({ context, params }) => {
+export const POST = ccHandler('manage', async ({ request, context, params }) => {
   if (!context.isAdmin) {
     throw new HttpError(403, 'Only administrators can enable Clean Cooking on a project.', 'ADMIN_REQUIRED');
   }
+  const body = await request.json().catch(() => ({}));
+  const moduleKey = body?.module === PARTICIPANT_LOG_MODULE_KEY ? PARTICIPANT_LOG_MODULE_KEY : CLEAN_COOKING_MODULE_KEY;
   let existing;
   try {
     existing = await adminDatabases.listDocuments(DB_ID, CC.PROJECT_MODULES, [
       Query.equal('projectId', params.projectId),
-      Query.equal('moduleKey', CLEAN_COOKING_MODULE_KEY),
+      Query.equal('moduleKey', moduleKey),
       Query.limit(1),
     ]);
   } catch (error) {
@@ -41,10 +45,10 @@ export const POST = ccHandler('manage', async ({ context, params }) => {
   } else {
     await adminDatabases.createDocument(DB_ID, CC.PROJECT_MODULES, ID.unique(), {
       projectId: params.projectId,
-      moduleKey: CLEAN_COOKING_MODULE_KEY,
+      moduleKey,
       enabled: true,
       enabledBy: context.accountId,
     });
   }
-  return { enabled: true };
+  return moduleKey === PARTICIPANT_LOG_MODULE_KEY ? { participantLog: true } : { enabled: true };
 }, { requireEnabled: false });

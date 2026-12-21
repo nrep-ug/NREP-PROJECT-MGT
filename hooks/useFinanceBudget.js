@@ -82,7 +82,7 @@ async function sendJson(url, body) {
 export function useRecordSpent(projectId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ expense, file, missingReason, assignedReviewerId }) => {
+    mutationFn: async ({ expense, file, missingReason, assignedReviewerId, override = null }) => {
       const { expenditure } = await sendJson('/api/finance/expenditures', expense);
       const id = encodeURIComponent(expenditure.$id);
       try {
@@ -96,6 +96,7 @@ export function useRecordSpent(projectId) {
         return (await sendJson(`/api/finance/expenditures/${id}/submit`, {
           evidenceMissingReason: file ? null : missingReason,
           assignedReviewerId: assignedReviewerId || null,
+          override,
         })).expenditure;
       } catch (error) {
         const saved = new Error(`${error.message} The payment was saved as a draft; finish it on the Expenses page.`);

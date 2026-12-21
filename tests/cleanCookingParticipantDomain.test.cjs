@@ -184,3 +184,15 @@ test('participant log rights: team members add and change their own; owners and 
   assert.equal(rights({ canContribute: true }, { ...named, development: ['me'] }).canEdit(theirs), true);
   assert.equal(rights({ canContribute: true, canManage: true }, named).canEdit(theirs), true);
 });
+
+test('category: academia, religious, cultural or general public (optional)', () => {
+  assert.equal(validateParticipantEvent({ ...base, audience: 'religious' }).record.audience, 'religious');
+  assert.equal(validateParticipantEvent(base).record.audience, null, 'older entries have none');
+  assert.throws(() => validateParticipantEvent({ ...base, audience: 'sports' }), /category/);
+  const s = summarizeParticipantLog([
+    { ...base, audience: 'academia', total: 100 },
+    { ...base, audience: 'general_public', total: 40 },
+    { ...base, total: 10 },
+  ]).nrep;
+  assert.deepEqual(s.audience, { academia: 100, religious: 0, cultural: 0, general_public: 40, notRecorded: 10 });
+});

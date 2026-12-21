@@ -20,19 +20,22 @@ export default function CleanCookingLauncher({ section, title = 'Clean Cooking',
   const router = useRouter();
   const { user, loading } = useAuth();
   const query = useQuery({
-    queryKey: ['clean-cooking', 'projects'],
+    queryKey: ['clean-cooking', 'projects', section || 'all'],
     enabled: Boolean(user),
     retry: 3,
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     queryFn: async () => {
-      const response = await authenticatedFetch('/api/clean-cooking');
+      // The participant log also lists projects that have only it (e.g. Power for Food).
+      const response = await authenticatedFetch(section === 'participants' ? '/api/clean-cooking?module=participants' : '/api/clean-cooking');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Clean Cooking projects could not be loaded.');
       return data.projects;
     },
   });
 
-  const hrefOf = (p) => `/projects/${p.$id}?tab=clean-cooking${section ? `&section=${section}` : ''}`;
+  const hrefOf = (p) => (p.cleanCooking === false
+    ? `/projects/${p.$id}?tab=people-reached${section === 'participants' ? '&section=log' : ''}`
+    : `/projects/${p.$id}?tab=clean-cooking${section ? `&section=${section}` : ''}`);
   const projects = query.data || [];
   useEffect(() => {
     if (projects.length === 1) router.replace(hrefOf(projects[0]));

@@ -275,6 +275,7 @@ function DetailedBudgetContent({ params }) {
             <SpentForm
               project={project}
               budgetLine={form.line}
+              budgetLines={lines}
               item={form.item}
               staff={finance.staff}
               approvers={finance.approvers}

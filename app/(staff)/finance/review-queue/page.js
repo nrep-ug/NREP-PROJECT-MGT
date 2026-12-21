@@ -153,6 +153,24 @@ export default function FinanceReviewQueuePage() {
             {selected.kind === 'reallocation' && <><div className="col-sm-6"><small className="text-muted d-block">From</small><strong>{selected.fromActivityCode || '—'} · {selected.fromActivityName}</strong></div><div className="col-sm-6"><small className="text-muted d-block">To</small><strong>{selected.toActivityCode || '—'} · {selected.toActivityName}</strong></div></>}
           </div>
           {(selected.description || selected.reason || selected.notes) && <Alert variant="light"><strong>Context:</strong> {selected.description || selected.reason || selected.notes}</Alert>}
+          {selected.kind === 'expenditure' && (() => {
+            const override = [...(selected.workflowHistory || [])].reverse().find((event) => event.action === 'override');
+            if (!override && !selected.overrideMoves?.length) return null;
+            return (
+              <div className="border rounded p-3 mb-3" style={{ borderColor: '#14B8A6' }}>
+                <div className="fw-semibold mb-1"><i className="bi bi-shuffle me-1" aria-hidden="true" />Override: this payment goes over its budget</div>
+                {override?.comment && <div className="small mb-1"><b>Why:</b> {override.comment}</div>}
+                {selected.overrideMoves?.length > 0 && (
+                  <>
+                    <div className="small text-muted">Approving this payment also approves these moves into its budget (recorded as reallocations); rejecting it rejects them:</div>
+                    <ul className="small mb-0">
+                      {selected.overrideMoves.map((move) => <li key={move.$id}>From {[move.fromActivityCode, move.fromActivityName].filter(Boolean).join(' ')}: <b>{formatCurrency(move.amount, move.currency)}</b></li>)}
+                    </ul>
+                  </>
+                )}
+              </div>
+            );
+          })()}
           {selected.kind === 'expenditure' && <LineCommentsPanel projectId={selected.projectId} activityId={selected.activityId} budgetItem={selected.budgetItem || null} />}
           {selected.kind === 'reallocation' && <LineCommentsPanel projectId={selected.projectId} activityId={selected.toActivityId} />}
           {selected.kind === 'expenditure' && <div className="mb-4"><ExpenseEvidencePanel expense={selected} canEdit={false} notify={showToast} /></div>}

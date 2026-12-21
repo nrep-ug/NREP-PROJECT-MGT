@@ -8,10 +8,10 @@
  * DELETE: delete an event (project owner/manager or admin)
  */
 import { adminDatabases, DB_ID } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, getProjectDocument, HttpError, readBody } from '@/lib/cleanCooking/service';
+import { CC, participantHandler, getProjectDocument, HttpError, readBody } from '@/lib/cleanCooking/service';
 import { assertActivityInProject, assertCanAddParticipants, explainMissingLogframeColumn, getParticipantRights, linkLogframeActivity, PARTICIPANT_EDITABLE_KEYS, participantFields } from '@/lib/cleanCooking/participants';
 
-export const PATCH = ccHandler('contribute', async ({ request, context, params, access }) => {
+export const PATCH = participantHandler('contribute', async ({ request, context, params, access }) => {
   const existing = await getProjectDocument(CC.PARTICIPANT_EVENTS, params.eventId, params.projectId, 'Event');
   const rights = await getParticipantRights({ access, context, projectId: params.projectId });
   if (!rights.canEdit(existing)) throw new HttpError(403, 'You can change only the events you entered. Ask a Team Lead or data owner to change this one.', 'FORBIDDEN');
@@ -23,6 +23,8 @@ export const PATCH = ccHandler('contribute', async ({ request, context, params, 
     participantFields(merged, { requireActivity: Boolean(existing.activityId || existing.logframeCode) || !existing.importKey }),
     existing
   );
+  // Category cleared on an event that had one.
+  if (fields.audience === undefined && existing.audience) fields.audience = null;
   if (fields.context !== existing.context) assertCanAddParticipants(rights, fields.context);
   if (fields.activityId !== existing.activityId) await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.updateDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId, {
@@ -34,7 +36,7 @@ export const PATCH = ccHandler('contribute', async ({ request, context, params, 
   return { event };
 });
 
-export const DELETE = ccHandler('manage', async ({ params }) => {
+export const DELETE = participantHandler('manage', async ({ params }) => {
   await getProjectDocument(CC.PARTICIPANT_EVENTS, params.eventId, params.projectId, 'Event');
   await adminDatabases.deleteDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId);
   return { success: true };

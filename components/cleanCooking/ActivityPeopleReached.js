@@ -2,8 +2,8 @@
 
 /**
  * Activity page → "People reached": the participant-log events linked to
- * this activity, with a button to log another. Shown only on projects with
- * Clean Cooking enabled; renders nothing otherwise.
+ * this activity, with a button to log another. Shown on projects with Clean
+ * Cooking or only the participant log switched on; renders nothing otherwise.
  */
 import { useMemo } from 'react';
 import Link from 'next/link';
@@ -20,14 +20,16 @@ const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '
 // from the logframe) its logframe code.
 export default function ActivityPeopleReached({ projectId, activityId, logframeCode = null }) {
   const status = useCleanCookingStatus(projectId);
-  const enabled = Boolean(status.data?.enabled);
+  const enabled = Boolean(status.data?.enabled || status.data?.participantLog);
   const query = useCleanCookingParticipants(projectId, { enabled });
   const events = useMemo(() => (query.data?.events || []).filter((e) => e.activityId === activityId || (logframeCode && e.logframeCode === logframeCode)), [query.data, activityId, logframeCode]);
   const s = useMemo(() => summarizeParticipants(events), [events]);
   if (!enabled || !query.data || query.data.notDeployed) return null;
 
   const canLog = query.data.canAdd?.humanitarian || query.data.canAdd?.development;
-  const logHref = `/projects/${projectId}?tab=clean-cooking&section=participants&activity=${activityId}`;
+  const logHref = status.data?.enabled
+    ? `/projects/${projectId}?tab=clean-cooking&section=participants&activity=${activityId}`
+    : `/projects/${projectId}?tab=people-reached&section=log&activity=${activityId}`;
   const recordedSex = s.sex.female + s.sex.male;
 
   return (

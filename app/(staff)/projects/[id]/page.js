@@ -20,6 +20,7 @@ import ProjectComponents from '@/components/project/ProjectComponents';
 import ProjectRolesSettings from '@/components/project/ProjectRolesSettings';
 import ProjectFinanceSummary from '@/components/project/ProjectFinanceSummary';
 import CleanCookingTab from '@/components/cleanCooking/CleanCookingTab';
+import ParticipantLogTab from '@/components/cleanCooking/ParticipantLogTab';
 import LogframeTab from '@/components/logframe/LogframeTab';
 import { canOpenFinance } from '@/lib/budgetAccess';
 import { useCleanCookingStatus } from '@/hooks/useCleanCooking';
@@ -45,6 +46,7 @@ const TAB_DEFS = [
   { key: 'documents', label: 'Documents', icon: 'bi-file-earmark-text' },
   { key: 'finance', label: 'Finance', icon: 'bi-cash-coin', requires: 'finance' },
   { key: 'clean-cooking', label: 'Clean Cooking', icon: 'bi-fire', requires: 'cleanCooking' },
+  { key: 'people-reached', label: 'People reached', icon: 'bi-person-lines-fill', requires: 'participantLog' },
   { key: 'embeds', label: 'Embeds', icon: 'bi-code-square' },
   { key: 'settings', label: 'Settings', icon: 'bi-gear', requires: 'settings' },
 ];
@@ -74,12 +76,15 @@ function ProjectDetailContent() {
   const { data: cleanCookingStatus } = useCleanCookingStatus(params.id);
   // Visible when the module is enabled and the caller may read it; admins also
   // see it on other projects so they can enable it from the tab.
-  const canViewCleanCooking = Boolean(cleanCookingStatus?.enabled || (user?.isAdmin && cleanCookingStatus && !cleanCookingStatus.unavailable));
+  const canViewCleanCooking = Boolean(cleanCookingStatus?.enabled || (user?.isAdmin && cleanCookingStatus && !cleanCookingStatus.unavailable && !cleanCookingStatus.participantLog));
+  // Participant log on its own (e.g. Power for Food); Clean Cooking projects have it inside their tab.
+  const canViewParticipantLog = Boolean(cleanCookingStatus?.participantLog && !cleanCookingStatus?.enabled);
 
   const visibleTabs = TAB_DEFS.filter((tab) => {
     if (tab.requires === 'finance') return canViewFinance;
     if (tab.requires === 'settings') return canManageTeam;
     if (tab.requires === 'cleanCooking') return canViewCleanCooking;
+    if (tab.requires === 'participantLog') return canViewParticipantLog;
     return true;
   });
 
@@ -89,7 +94,7 @@ function ProjectDetailContent() {
     if (tab && allowed.includes(tab)) setActiveTab(tab);
     else if (tab && !allowed.includes(tab)) setActiveTab('overview');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, canViewFinance, canManageTeam, canViewCleanCooking]);
+  }, [searchParams, canViewFinance, canManageTeam, canViewCleanCooking, canViewParticipantLog]);
 
   const selectTab = (key) => {
     setActiveTab(key);
@@ -260,6 +265,7 @@ function ProjectDetailContent() {
         {activeTab === 'documents' && <ProjectDocumentsNew project={project} user={user} showToast={showToast} canManage={canModifyProject} canUpload={isProjectMember} />}
         {activeTab === 'finance' && canViewFinance && <ProjectFinanceSummary project={project} />}
         {activeTab === 'clean-cooking' && canViewCleanCooking && <CleanCookingTab project={project} user={user} showToast={showToast} />}
+        {activeTab === 'people-reached' && canViewParticipantLog && <ParticipantLogTab project={project} user={user} showToast={showToast} />}
         {activeTab === 'embeds' && <ProjectEmbeds project={project} user={user} showToast={showToast} canModify={canModifyProject} />}
         {activeTab === 'components' && <ProjectComponents project={project} user={user} showToast={showToast} canModify={canModifyProject} teamMembers={teamMembers} />}
         {activeTab === 'settings' && canManageTeam && (

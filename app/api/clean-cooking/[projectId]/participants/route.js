@@ -6,11 +6,11 @@
  *       by logframe code or project activity, is required)
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, listAll, readBody } from '@/lib/cleanCooking/service';
+import { CC, participantHandler, listAll, readBody } from '@/lib/cleanCooking/service';
 import { summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
 import { assertActivityInProject, assertCanAddParticipants, enteredByNames, explainMissingLogframeColumn, getParticipantRights, linkLogframeActivity, participantFields } from '@/lib/cleanCooking/participants';
 
-export const GET = ccHandler('read', async ({ params, access, context }) => {
+export const GET = participantHandler('read', async ({ params, access, context }) => {
   let events;
   try {
     events = await listAll(CC.PARTICIPANT_EVENTS, [Query.equal('projectId', params.projectId)]);
@@ -36,7 +36,7 @@ export const GET = ccHandler('read', async ({ params, access, context }) => {
   };
 });
 
-export const POST = ccHandler('contribute', async ({ request, context, params, access }) => {
+export const POST = participantHandler('contribute', async ({ request, context, params, access }) => {
   const fields = await linkLogframeActivity(params.projectId, participantFields(await readBody(request), { requireActivity: true }));
   assertCanAddParticipants(await getParticipantRights({ access, context, projectId: params.projectId }), fields.context);
   await assertActivityInProject(params.projectId, fields.activityId);

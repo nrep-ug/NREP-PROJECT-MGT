@@ -5,18 +5,18 @@
  * PUT: { context, userIds } (project owner/manager or admin)
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, HttpError, readBody } from '@/lib/cleanCooking/service';
+import { CC, participantHandler, HttpError, readBody } from '@/lib/cleanCooking/service';
 import { participantValues } from '@/lib/cleanCooking/participantDomain';
 import { contributors } from '@/lib/projectActivities';
 import { getDataOwners } from '@/lib/cleanCooking/participants';
 
-export const GET = ccHandler('read', async ({ params, access }) => ({
+export const GET = participantHandler('read', async ({ params, access }) => ({
   owners: await getDataOwners(params.projectId),
   members: await contributors(access.project),
   canManage: access.canManage,
 }));
 
-export const PUT = ccHandler('manage', async ({ request, context, params, access }) => {
+export const PUT = participantHandler('manage', async ({ request, context, params, access }) => {
   const body = await readBody(request);
   if (!participantValues('context').includes(body.context)) throw new HttpError(400, 'Choose humanitarian or development.', 'VALIDATION_ERROR');
   const members = await contributors(access.project);

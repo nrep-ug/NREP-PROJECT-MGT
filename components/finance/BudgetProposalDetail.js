@@ -46,7 +46,7 @@ function currentStepIndex(line) {
  * who approves it. Same lifecycle, same component, no duplicated logic; only
  * which action buttons render changes, based on the actor's real capability.
  */
-export default function BudgetProposalDetail({ line, actor, onValidate, onApprove, submitting, readOnlyReason }) {
+export default function BudgetProposalDetail({ line, actor, onValidate, onApprove, submitting, readOnlyReason, overTotalBy = line?.overTotalBy || 0 }) {
   const [comment, setComment] = useState('');
   const step = currentStepIndex(line);
   const isOwn = line.createdBy === actor?.accountId;
@@ -109,6 +109,14 @@ export default function BudgetProposalDetail({ line, actor, onValidate, onApprov
       )}
       {line.status === 'submitted' && line.validationStatus === 'validated' && (
         <Alert variant="info">Financially validated — waiting for approval.</Alert>
+      )}
+
+      {line.status === 'submitted' && overTotalBy > 0 && (
+        <Alert variant="warning">
+          <i className="bi bi-exclamation-triangle me-1" aria-hidden="true" />
+          Approving this would take the project over its total budget by <b>{formatCurrency(overTotalBy, line.currency)}</b>, so it cannot be approved as it is.
+          Use <b>Return for correction</b> (say why in the comment): the preparer can then open <b>Edit budget</b> and add an <b>override</b> that moves unspent money in from other budgets, or lower the amount.
+        </Alert>
       )}
 
       <div className="row g-3 mb-3">

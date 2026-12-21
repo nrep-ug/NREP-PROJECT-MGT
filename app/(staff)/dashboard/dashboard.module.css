@@ -737,7 +737,7 @@
   height: 36px;
   align-items: center;
   justify-content: center;
-  color: var(--nrep-blue);
+  color: var(--nrep-deep-blue);
   background-color: var(--nrep-soft-blue);
   border-radius: var(--radius-md);
 }

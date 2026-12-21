@@ -7,15 +7,19 @@ import { NextResponse } from 'next/server';
 import { adminDatabases, DB_ID, Query } from '@/lib/appwriteAdmin';
 import { apiErrorResponse, requireAuthenticatedContext } from '@/lib/serverAuth';
 import { CC, resolveProjectAccess } from '@/lib/cleanCooking/service';
-import { CLEAN_COOKING_MODULE_KEY } from '@/lib/cleanCooking/schema.cjs';
+import { CLEAN_COOKING_MODULE_KEY, PARTICIPANT_LOG_MODULE_KEY } from '@/lib/cleanCooking/schema.cjs';
 
 export async function GET(request) {
   try {
     const context = await requireAuthenticatedContext(request);
+    // ?module=participants: also projects with only the participant log (e.g. Power for Food).
+    const keys = new URL(request.url).searchParams.get('module') === 'participants'
+      ? [CLEAN_COOKING_MODULE_KEY, PARTICIPANT_LOG_MODULE_KEY]
+      : [CLEAN_COOKING_MODULE_KEY];
     let modules = [];
     try {
       const result = await adminDatabases.listDocuments(DB_ID, CC.PROJECT_MODULES, [
-        Query.equal('moduleKey', CLEAN_COOKING_MODULE_KEY),
+        Query.equal('moduleKey', keys),
         Query.equal('enabled', true),
         Query.limit(100),
       ]);
@@ -25,11 +29,13 @@ export async function GET(request) {
     }
 
     const projects = [];
-    for (const module of modules) {
+    for (const entry of modules) {
       try {
-        const access = await resolveProjectAccess(context, module.projectId);
+        const access = await resolveProjectAccess(context, entry.projectId);
+        const seen = projects.find((p) => p.$id === entry.projectId);
+        if (seen) { if (entry.moduleKey === CLEAN_COOKING_MODULE_KEY) seen.cleanCooking = true; continue; }
         if (access.canRead) {
-          projects.push({ $id: access.project.$id, code: access.project.code, name: access.project.name, status: access.project.status });
+          projects.push({ $id: access.project.$id, code: access.project.code, name: access.project.name, status: access.project.status, cleanCooking: entry.moduleKey === CLEAN_COOKING_MODULE_KEY });
         }
       } catch {
         // Project in another organization, deleted, or not readable — skip it.

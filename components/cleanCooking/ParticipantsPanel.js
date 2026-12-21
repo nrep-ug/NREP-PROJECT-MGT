@@ -40,7 +40,7 @@ const CONTEXT_SHORT = { humanitarian: 'Humanitarian', development: 'Development'
 const NUMBER_KEYS = ['exhibitionDays', 'total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
 const EMPTY = {
   source: 'nrep', engagementType: 'awareness_outreach', engagementOther: '', eventName: '', description: '',
-  activityDate: '', startDate: '', endDate: '', activityId: '', logframeCode: '', district: '', venue: '', context: 'development', responsiblePerson: '',
+  activityDate: '', startDate: '', endDate: '', activityId: '', logframeCode: '', district: '', venue: '', context: 'development', audience: '', responsiblePerson: '',
   ageSplitEstimated: false, isExhibition: false, notRecorded: [],
   exhibitionDays: '',
   ...Object.fromEntries(NUMBER_KEYS.map((k) => [k, ''])),
@@ -238,6 +238,13 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
                 ))}
               </div>
             </Form.Group>
+            <Form.Group className="col-sm-6 mb-2" controlId="pl-audience">
+              <Form.Label>Category</Form.Label>
+              <Form.Select value={form.audience} onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value }))}>
+                <option value="">Choose who it mainly reached…</option>
+                {PARTICIPANT_OPTIONS.audience.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Form.Select>
+            </Form.Group>
             {form.source === 'nrep' && (
               <Form.Group className="col-sm-6 mb-2">
                 <Form.Label htmlFor="is-exhibition">Exhibition</Form.Label>
@@ -422,16 +429,16 @@ function eventSheet(events, { eventCode, logframeTitle, activityName }) {
   const off = (e, group, v) => (e.notRecorded?.includes(group) ? '' : v ?? '');
   return {
     name: 'Participant log',
-    widths: [12, 12, 12, 12, 34, 30, 12, 34, 16, 20, 14, 22, 18, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 12, 14, 12],
+    widths: [12, 12, 12, 12, 34, 30, 12, 34, 16, 20, 14, 16, 22, 18, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 12, 14, 12],
     rows: [
-      ['Date held', 'Start', 'End', 'Activity code', 'Activity', 'Event', 'Who ran it', 'Type', 'District', 'Venue', 'Context', 'Responsible', 'Entered by',
+      ['Date held', 'Start', 'End', 'Activity code', 'Activity', 'Event', 'Who ran it', 'Type', 'District', 'Venue', 'Context', 'Category', 'Responsible', 'Entered by',
         'Total', 'Male', 'Female', 'Age 18–24', 'Age 25–35', 'Age 36+', 'Ugandans', 'Refugees', 'Foreigners', 'Refugee men', 'Refugee women', 'With a disability',
         'Exhibition days', 'People reached', 'Review'],
       ...events.map((e) => [
         e.activityDate || '', e.startDate || '', e.endDate || '', eventCode(e) || '', logframeTitle[eventCode(e)] || activityName[e.activityId] || '',
         e.eventName || '', e.source === 'third_party' ? 'Partner' : 'NREP',
         e.engagementType === 'other' ? e.engagementOther || 'Other' : participantLabel('engagementType', e.engagementType),
-        e.district || '', e.venue || '', participantLabel('context', e.context), e.responsiblePerson || '', enteredByText(e),
+        e.district || '', e.venue || '', participantLabel('context', e.context), e.audience ? participantLabel('audience', e.audience).split(' (')[0] : '', e.responsiblePerson || '', enteredByText(e),
         e.total ?? '', off(e, 'sex', e.male), off(e, 'sex', e.female), off(e, 'age', e.age18to24), off(e, 'age', e.age25to35), off(e, 'age', e.age36plus),
         off(e, 'nationality', e.ugandan), off(e, 'nationality', e.refugee), off(e, 'nationality', e.foreigner), e.maleRefugee ?? '', e.femaleRefugee ?? '',
         off(e, 'disability', e.disabilityYes), e.exhibitionDays ?? '', peopleReached(e), e.reviewStatus === 'needs_review' ? 'Needs review' : 'Checked',
@@ -587,6 +594,7 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
                         {e.source === 'third_party' ? 'Partner event' : 'NREP'}{e.responsiblePerson ? ` · ${e.responsiblePerson}` : ''}
                         {e.isExhibition && <span className={`${styles.pill} ms-1`}>Exhibition</span>}
                         {e.context === 'humanitarian' && <span className={`${styles.pill} ms-1`}>Humanitarian</span>}
+                        {e.audience && <span className={`${styles.pill} ${styles.pillMuted} ms-1`}>{participantLabel('audience', e.audience).split(' (')[0]}</span>}
                       </div>
                       <div className="small">
                         {eventCode(e) ? (

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseFundingPlan, checkFundingPlan, fundingCommentOf, storeFundingPlan } = require('../lib/budgetFunding');
+const { parseFundingPlan, checkFundingPlan, fundingCommentOf, storeFundingPlan, overTotalBy, paymentOverridePrefix, isPaymentOverride, paymentShortfall } = require('../lib/budgetFunding');
 
 // The demo project: total 20,000, approved 6,000 + 10,000 + 4,000.
 const sources = new Map([
@@ -62,4 +62,31 @@ test('the plan and its comment are stored together within 1,000 characters', () 
   assert.deepEqual(parseFundingPlan(stored).map((r) => r.amount), [123456.78, 123456.78, 123456.78, 123456.78]);
   assert.equal(storeFundingPlan([], 'c'), null);
   assert.equal(fundingCommentOf(null), '');
+});
+
+test('overTotalBy: how far a waiting budget would take the project over its total', () => {
+  const lines = [
+    { $id: 'A', status: 'approved', originalAmount: 6000 },
+    { $id: 'B', status: 'approved', originalAmount: 10000 },
+    { $id: 'C', status: 'approved', originalAmount: 4000 },
+    { $id: 'D', status: 'submitted', originalAmount: 8000 },
+  ];
+  assert.equal(overTotalBy(lines[3], lines, 20000), 8000);
+  // An override that covers it brings it back inside the total.
+  const funded = { ...lines[3], fundingPlan: storeFundingPlan([{ budgetLineId: 'B', amount: 8000 }], 'why') };
+  assert.equal(overTotalBy(funded, lines, 20000), 0);
+  assert.equal(overTotalBy(lines[3], lines, 30000), 0);
+  assert.equal(overTotalBy(lines[3], lines, 0), 0, 'no project total set: nothing to check');
+  // Its own approved amount is not counted twice.
+  assert.equal(overTotalBy(lines[1], lines, 20000), 0);
+});
+
+test('payment override: shortfall and the moves tied to one payment', () => {
+  assert.equal(paymentShortfall(7000, 5000), 2000);
+  assert.equal(paymentShortfall(4000, 5000), 0);
+  assert.equal(paymentShortfall(500, -300), 500, 'an overspent line has nothing left to give');
+  const move = { reason: paymentOverridePrefix('exp1') + 'receipt total was higher' };
+  assert.ok(isPaymentOverride(move, 'exp1'));
+  assert.ok(!isPaymentOverride(move, 'exp2'));
+  assert.ok(!isPaymentOverride({ reason: 'Override: funds 1.1.1' }, 'exp1'));
 });
