@@ -13,10 +13,10 @@ export const PATCH = ccHandler('write', async ({ request, params }) => {
   if (fields.phone) await assertPhoneUnique(params.projectId, fields.phone, params.championId);
   const champion = await adminDatabases.updateDocument(DB_ID, CC.CHAMPIONS, params.championId, fields);
   return { champion };
-});
+}, { section: 'champions' });
 
 export const DELETE = ccHandler('manage', async ({ params }) => {
   await getProjectDocument(CC.CHAMPIONS, params.championId, params.projectId, 'Champion');
   await adminDatabases.deleteDocument(DB_ID, CC.CHAMPIONS, params.championId);
   return { success: true };
-});
+}, { section: 'champions' });

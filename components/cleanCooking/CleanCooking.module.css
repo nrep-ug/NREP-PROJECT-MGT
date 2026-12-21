@@ -309,3 +309,31 @@
 /* Event form: field headings in bold so people see where to fill in data.
    Small labels inside the breakdown boxes (Male, 18–24, …) stay regular. */
 .modalForm :global(.form-label:not(.small)) { font-weight: 600; color: #17262D; }
+
+/* Period calendar */
+.periodButton { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 220px; padding: 0.35rem 0.75rem; border: 1.5px solid var(--cc-secondary, #14B8A6); border-radius: 0.6rem; background: #fff; color: var(--cc-primary, #054653); font-weight: 600; font-size: 0.9rem; }
+.periodButton:hover, .periodButton[aria-expanded="true"] { background: #E6F4F3; }
+.calendar { position: absolute; top: calc(100% + 0.4rem); left: 0; z-index: 1050; width: 330px; max-width: calc(100vw - 2rem); padding: 0.85rem; background: #fff; border: 1px solid rgba(5, 70, 83, 0.15); border-radius: 0.9rem; box-shadow: 0 12px 32px rgba(5, 70, 83, 0.18); }
+.calTabs { display: flex; gap: 0.25rem; padding: 0.2rem; margin-bottom: 0.7rem; background: #E6F4F3; border-radius: 0.6rem; }
+.calTabs button { flex: 1; border: 0; background: transparent; padding: 0.35rem; border-radius: 0.45rem; font-size: 0.82rem; font-weight: 600; color: var(--cc-primary, #054653); }
+.calTabs .calTabOn { background: var(--cc-primary, #054653); color: #fff; }
+.calNav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; color: var(--cc-primary, #054653); }
+.calNav button { width: 2rem; height: 2rem; border: 1px solid rgba(5, 70, 83, 0.15); border-radius: 0.5rem; background: #fff; color: var(--cc-primary, #054653); }
+.calNav button:disabled { opacity: 0.35; }
+.calNav select { border: 1px solid rgba(5, 70, 83, 0.2); border-radius: 0.5rem; padding: 0.2rem 0.5rem; font-weight: 700; color: var(--cc-primary, #054653); }
+.calMonths { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+.calDays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.2rem; }
+.calWeekday { text-align: center; font-size: 0.7rem; font-weight: 700; color: #6c757d; padding-bottom: 0.2rem; }
+.calCell { border: 1px solid transparent; background: #F4F8F8; border-radius: 0.5rem; padding: 0.45rem 0; font-size: 0.85rem; font-weight: 600; color: var(--cc-primary, #054653); }
+.calDay { padding: 0.3rem 0; font-size: 0.8rem; }
+.calCell:hover:not(:disabled) { border-color: var(--cc-secondary, #14B8A6); }
+.calCell:disabled { background: transparent; color: #c3cccd; }
+.calInRange { background: rgba(20, 184, 166, 0.22); }
+.calAnchor, .calInRange.calAnchor { background: var(--cc-primary, #054653); color: #fff; }
+.calQuickLabel { margin: 0.75rem 0 0.3rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; }
+.calQuick { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.calQuick button { border: 1px solid rgba(5, 70, 83, 0.2); background: #fff; border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.8rem; font-weight: 600; color: var(--cc-primary, #054653); }
+.calQuick button:hover:not(:disabled) { border-color: var(--cc-secondary, #14B8A6); }
+.calQuick button:disabled { opacity: 0.35; }
+.calQuick .calQuickOn { background: var(--cc-primary, #054653); border-color: var(--cc-primary, #054653); color: #fff; }
+.calFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.7rem; border-top: 1px solid rgba(5, 70, 83, 0.1); }

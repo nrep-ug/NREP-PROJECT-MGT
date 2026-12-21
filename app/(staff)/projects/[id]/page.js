@@ -21,6 +21,7 @@ import ProjectRolesSettings from '@/components/project/ProjectRolesSettings';
 import ProjectFinanceSummary from '@/components/project/ProjectFinanceSummary';
 import CleanCookingTab from '@/components/cleanCooking/CleanCookingTab';
 import ParticipantLogTab from '@/components/cleanCooking/ParticipantLogTab';
+import SectionAccessCard from '@/components/cleanCooking/SectionAccessCard';
 import LogframeTab from '@/components/logframe/LogframeTab';
 import { canOpenFinance } from '@/lib/budgetAccess';
 import { useCleanCookingStatus } from '@/hooks/useCleanCooking';
@@ -79,6 +80,8 @@ function ProjectDetailContent() {
   const canViewCleanCooking = Boolean(cleanCookingStatus?.enabled || (user?.isAdmin && cleanCookingStatus && !cleanCookingStatus.unavailable && !cleanCookingStatus.participantLog));
   // Participant log on its own (e.g. Power for Food); Clean Cooking projects have it inside their tab.
   const canViewParticipantLog = Boolean(cleanCookingStatus?.participantLog && !cleanCookingStatus?.enabled);
+  // Admins and the project's owner/manager/lead assign Clean Cooking sections on the Team tab.
+  const canAssignSections = Boolean((cleanCookingStatus?.enabled || cleanCookingStatus?.participantLog) && cleanCookingStatus?.access?.fullAccess);
 
   const visibleTabs = TAB_DEFS.filter((tab) => {
     if (tab.requires === 'finance') return canViewFinance;
@@ -248,6 +251,9 @@ function ProjectDetailContent() {
               </div>
             </div>
           </div>
+        )}
+        {activeTab === 'team' && canAssignSections && (
+          <SectionAccessCard projectId={project.$id} participantLogOnly={!cleanCookingStatus.enabled} showToast={showToast} />
         )}
         {activeTab === 'team' && (
           <ProjectStaffAssignment

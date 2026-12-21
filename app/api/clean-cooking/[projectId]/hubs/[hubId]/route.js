@@ -19,10 +19,10 @@ export const PATCH = ccHandler('write', async ({ request, context, params, acces
   if (fields.name !== existing.name) await assertUniqueHubName(params.projectId, fields.name, params.hubId);
   const hub = await adminDatabases.updateDocument(DB_ID, CC.HUBS, params.hubId, fields);
   return { hub };
-});
+}, { section: 'hubs' });
 
 export const DELETE = ccHandler('manage', async ({ params }) => {
   await getProjectDocument(CC.HUBS, params.hubId, params.projectId, 'Hub');
   await adminDatabases.deleteDocument(DB_ID, CC.HUBS, params.hubId);
   return { success: true };
-});
+}, { section: 'hubs' });

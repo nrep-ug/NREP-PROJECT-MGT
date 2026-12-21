@@ -27,4 +27,4 @@ export const GET = ccHandler('read', async ({ params, access }) => {
     leads: leads.map((l) => anonymise({ ...l, stageHistory: undefined }, access.canWrite)),
     followups,
   };
-});
+}, { section: 'field' });

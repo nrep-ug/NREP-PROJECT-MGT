@@ -1,13 +1,16 @@
 /**
  * Participant log for a project (one record per engagement event).
  * GET:  events (with who entered them and whether the caller can edit them) +
- *       dashboard summary + which contexts the caller can add to
+ *       dashboard summary + which contexts the caller can add to. People
+ *       without the Participant log section get the events cut down to the
+ *       numbers the dashboard charts need (no names, venues or notes).
  * POST: add an event (form validation is strict; the activity it delivered,
  *       by logframe code or project activity, is required)
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, participantHandler, listAll, readBody } from '@/lib/cleanCooking/service';
 import { summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
+import { canUseSection, dashboardEvent } from '@/lib/cleanCooking/sectionAccess';
 import { assertActivityInProject, assertCanAddParticipants, enteredByNames, explainMissingLogframeColumn, getParticipantRights, linkLogframeActivity, participantFields } from '@/lib/cleanCooking/participants';
 
 export const GET = participantHandler('read', async ({ params, access, context }) => {
@@ -20,6 +23,9 @@ export const GET = participantHandler('read', async ({ params, access, context }
     throw error;
   }
   events.sort((a, b) => b.activityDate.localeCompare(a.activityDate) || a.district.localeCompare(b.district));
+  if (!canUseSection(access.sections, 'participants')) {
+    return { events: events.map(dashboardEvent), summary: summarizeParticipantLog(events), canAdd: {}, dashboardOnly: true };
+  }
   const [rights, names] = await Promise.all([
     getParticipantRights({ access, context, projectId: params.projectId }),
     enteredByNames(events),
@@ -48,4 +54,4 @@ export const POST = participantHandler('contribute', async ({ request, context, 
     updatedBy: context.accountId,
   }).catch((error) => { throw explainMissingLogframeColumn(error); });
   return { event };
-}, { status: 201 });
+}, { status: 201, section: 'participants' });

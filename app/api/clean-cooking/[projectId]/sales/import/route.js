@@ -95,4 +95,4 @@ export const POST = ccHandler('write', async ({ request, context, params }) => {
     created += 1;
   }
   return { applied: true, created, ...preview };
-});
+}, { section: 'sales' });

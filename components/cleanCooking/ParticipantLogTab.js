@@ -38,6 +38,11 @@ export default function ParticipantLogTab({ project, user, showToast }) {
   if (status.error) return <Alert variant="warning">{status.error.message}</Alert>;
   if (!status.data?.participantLog) return <Alert variant="secondary">The participant log is not switched on for this project.</Alert>;
 
+  // The log itself opens only for people given the participant log (lib/cleanCooking/sectionAccess.js).
+  const access = status.data.access || {};
+  const canLog = (access.sections || []).includes('participants');
+  const shown = section === 'log' && canLog ? 'log' : 'dashboard';
+
   return (
     <div className={styles.root}>
       <div className={styles.header}>
@@ -47,12 +52,12 @@ export default function ParticipantLogTab({ project, user, showToast }) {
           <p className={styles.subtitle}>Every event the project runs or takes part in, who was there, and where.</p>
         </div>
         <nav className={styles.subnav} aria-label="People reached sections">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => s.key === 'dashboard' || canLog).map((s) => (
             <button
               key={s.key}
               type="button"
-              className={`${styles.subnavButton} ${section === s.key ? styles.subnavActive : ''}`}
-              aria-current={section === s.key ? 'page' : undefined}
+              className={`${styles.subnavButton} ${shown === s.key ? styles.subnavActive : ''}`}
+              aria-current={shown === s.key ? 'page' : undefined}
               onClick={() => setSection(s.key)}
             >
               <i className={`bi ${s.icon}`} />{s.label}
@@ -61,13 +66,13 @@ export default function ParticipantLogTab({ project, user, showToast }) {
         </nav>
       </div>
       <div className={styles.topBar}><PeriodPicker period={period} onChange={setPeriod} projectStart={project.startDate} /></div>
-      {section === 'dashboard' && <PeopleReached projectId={project.$id} period={period} onNavigate={setSection} />}
-      {section === 'log' && (
+      {shown === 'dashboard' && <PeopleReached projectId={project.$id} period={period} onNavigate={setSection} />}
+      {shown === 'log' && (
         <ParticipantsPanel
           projectId={project.$id}
           period={period}
           userId={user?.authUser?.$id}
-          access={status.data.access || {}}
+          access={{ ...access, canWrite: Boolean(access.canWrite || access.canContribute) }}
           showToast={showToast}
           initialActivity={searchParams.get('activity')}
         />

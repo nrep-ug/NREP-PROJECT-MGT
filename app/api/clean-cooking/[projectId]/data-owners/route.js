@@ -14,7 +14,7 @@ export const GET = participantHandler('read', async ({ params, access }) => ({
   owners: await getDataOwners(params.projectId),
   members: await contributors(access.project),
   canManage: access.canManage,
-}));
+}), { section: 'participants' });
 
 export const PUT = participantHandler('manage', async ({ request, context, params, access }) => {
   const body = await readBody(request);
@@ -32,4 +32,4 @@ export const PUT = participantHandler('manage', async ({ request, context, param
   if (existing.documents[0]) await adminDatabases.updateDocument(DB_ID, CC.DATA_OWNERS, existing.documents[0].$id, data);
   else await adminDatabases.createDocument(DB_ID, CC.DATA_OWNERS, ID.unique(), { projectId: params.projectId, context: body.context, ...data });
   return { owners: await getDataOwners(params.projectId) };
-});
+}, { section: 'participants' });

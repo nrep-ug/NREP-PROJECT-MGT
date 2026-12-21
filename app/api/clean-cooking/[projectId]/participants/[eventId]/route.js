@@ -34,10 +34,10 @@ export const PATCH = participantHandler('contribute', async ({ request, context,
     updatedBy: context.accountId,
   }).catch((error) => { throw explainMissingLogframeColumn(error); });
   return { event };
-});
+}, { section: 'participants' });
 
 export const DELETE = participantHandler('manage', async ({ params }) => {
   await getProjectDocument(CC.PARTICIPANT_EVENTS, params.eventId, params.projectId, 'Event');
   await adminDatabases.deleteDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId);
   return { success: true };
-});
+}, { section: 'participants' });
