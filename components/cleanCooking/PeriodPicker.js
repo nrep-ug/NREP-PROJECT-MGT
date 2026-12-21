@@ -1,18 +1,18 @@
 'use client';
 
 /**
- * The one period choice for the Clean Cooking pages: quarters (Jun–Aug
- * 2025), financial years, calendar years, any run of months, or exact days
- * picked on a calendar.
+ * The one period choice for the Clean Cooking pages, picked on a calendar:
+ * choose the year, then click a month (or two months for a range), a quarter,
+ * the whole year or a financial year; or switch to Days and click exact dates.
  */
-import { useMemo, useState } from 'react';
-import { Button, Form } from 'react-bootstrap';
-import { monthOptions, parsePeriod, periodGroups } from '@/lib/cleanCooking/period';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from 'react-bootstrap';
+import { dayGrid, MONTH_NAMES, monthOptions, rangeOf, yearChoices } from '@/lib/cleanCooking/period';
 import styles from './CleanCooking.module.css';
 
-const CUSTOM = 'custom';
-const CALENDAR = 'calendar';
 const today = () => new Date().toISOString().slice(0, 10);
+const shiftMonth = (month, by) => { const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)); return d.toISOString().slice(0, 7); };
+const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 /** Shown on figures that have no dates, while a period is chosen. */
 export function AllTimeTag({ period }) {
@@ -33,69 +33,126 @@ export function PartlyNote({ partly, className = '' }) {
 }
 
 export default function PeriodPicker({ period, onChange, projectStart, undated = false }) {
-  const groups = useMemo(() => periodGroups(projectStart), [projectStart]);
   const months = useMemo(() => monthOptions(projectStart), [projectStart]);
-  const [choosing, setChoosing] = useState(''); // '' | CUSTOM | CALENDAR
-  const ready = groups.some((g) => g.periods.some((p) => p.value === period?.value));
+  const firstMonth = months[0].value;
+  const lastMonth = months[months.length - 1].value;
   const byDays = period?.from?.length === 10;
-  const mode = choosing || (period && !ready ? (byDays ? CALENDAR : CUSTOM) : '');
-  const custom = mode === CUSTOM;
-  const calendar = mode === CALENDAR;
-  const from = (!byDays && period?.from) || months[Math.max(0, months.length - 3)].value;
-  const to = (!byDays && period?.to) || months[months.length - 1].value;
-  // Calendar days: start from the chosen period, or the last 30 days.
-  const dayFrom = byDays ? period.from : period ? `${period.from}-01` : new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
-  const dayTo = byDays ? period.to : period ? new Date(Date.UTC(Number(period.to.slice(0, 4)), Number(period.to.slice(5, 7)), 0)).toISOString().slice(0, 10) : today();
-  const minDay = `${months[0].value}-01`;
-  // A ready-made period can start or end outside the list (e.g. a quarter still running).
-  const listed = (value) => (months.some((m) => m.value === value) ? months : [...months, { value, label: parsePeriod(`${value}..${value}`).label }].sort((a, b) => a.value.localeCompare(b.value)));
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState(byDays ? 'days' : 'months');
+  const [year, setYear] = useState(Number((period?.to || lastMonth).slice(0, 4)));
+  const [shownMonth, setShownMonth] = useState((period?.to || today()).slice(0, 7));
+  const [anchor, setAnchor] = useState(null); // first click of a range
+  const box = useRef(null);
 
-  const pick = (value) => {
-    setChoosing(value === CUSTOM || value === CALENDAR ? value : '');
-    if (value === CUSTOM) onChange(parsePeriod(`${from}..${to}`));
-    else if (value === CALENDAR) onChange(parsePeriod(`${dayFrom}..${dayTo}`));
-    else onChange(parsePeriod(value));
+  // Close on a click outside or Escape.
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+
+  const toggle = () => {
+    if (!open) {
+      setView(byDays ? 'days' : 'months');
+      setYear(Number((period?.to || lastMonth).slice(0, 4)));
+      setShownMonth((period?.to || today()).slice(0, 7));
+      setAnchor(null);
+    }
+    setOpen(!open);
   };
-  const setMonths = (a, b) => { setChoosing(CUSTOM); onChange(parsePeriod(a <= b ? `${a}..${b}` : `${b}..${a}`)); };
-  // Ignore half-typed dates; swap if the end is before the start.
-  const setDays = (a, b) => {
-    const next = parsePeriod(a <= b ? `${a}..${b}` : `${b}..${a}`);
-    if (next) { setChoosing(CALENDAR); onChange(next); }
+  const choose = (next, close = true) => { onChange(next); if (close) { setAnchor(null); setOpen(false); } };
+  // One click picks that month or day; a second click makes it a range.
+  const clickUnit = (unit) => {
+    if (anchor && anchor.length === unit.length) choose(rangeOf(anchor, unit));
+    else { setAnchor(unit); choose(rangeOf(unit, unit), false); }
   };
+
+  const minDay = `${firstMonth}-01`;
+  const maxDay = today();
+  const years = [];
+  for (let y = Number(firstMonth.slice(0, 4)); y <= Number(lastMonth.slice(0, 4)); y += 1) years.push(y);
+  const monthOk = (m) => m >= firstMonth && m <= lastMonth;
+  const periodOk = (p) => p && p.from.slice(0, 7) <= lastMonth && p.to.slice(0, 7) >= firstMonth;
+  const inChosen = (unit) => period && unit.length === period.from.length && unit >= period.from && unit <= period.to;
+  const quick = yearChoices(year);
+  const cell = (unit, ok, text, extra = '') => (
+    <button
+      key={unit}
+      type="button"
+      disabled={!ok}
+      className={`${styles.calCell} ${extra} ${inChosen(unit) ? styles.calInRange : ''} ${anchor === unit ? styles.calAnchor : ''}`}
+      onClick={() => clickUnit(unit)}
+      aria-pressed={Boolean(inChosen(unit))}
+    >{text}</button>
+  );
 
   return (
     <div className={styles.periodBar}>
-      <div className={`${styles.toolbarGroup} no-print`}>
-        <label htmlFor="cc-period" className={styles.periodLabel}><i className="bi bi-calendar3 me-1" />Period</label>
-        <Form.Select id="cc-period" size="sm" value={mode || period?.value || ''} onChange={(e) => pick(e.target.value)} className={styles.periodSelect}>
-          <option value="">All time</option>
-          {groups.map((g) => (
-            <optgroup key={g.label} label={g.label}>
-              {g.periods.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-            </optgroup>
-          ))}
-          <option value={CUSTOM}>Choose months…</option>
-          <option value={CALENDAR}>Pick dates on a calendar…</option>
-        </Form.Select>
-        {custom && (
-          <>
-            <Form.Select size="sm" aria-label="From month" value={from} onChange={(e) => setMonths(e.target.value, to)} style={{ width: 'auto' }}>
-              {listed(from).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </Form.Select>
-            <span className="small text-muted">to</span>
-            <Form.Select size="sm" aria-label="To month" value={to} onChange={(e) => setMonths(from, e.target.value)} style={{ width: 'auto' }}>
-              {listed(to).map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </Form.Select>
-          </>
+      <div className={`${styles.toolbarGroup} no-print`} ref={box} style={{ position: 'relative' }}>
+        <span className={styles.periodLabel}><i className="bi bi-calendar3 me-1" />Period</span>
+        <button type="button" className={styles.periodButton} onClick={toggle} aria-expanded={open} aria-haspopup="dialog">
+          <i className="bi bi-calendar-range" />
+          <span>{period ? period.label : 'All time'}</span>
+          <i className={`bi bi-chevron-${open ? 'up' : 'down'} ms-auto`} />
+        </button>
+        {period && <Button size="sm" variant="light" onClick={() => choose(null)}><i className="bi bi-x-lg me-1" />Clear</Button>}
+
+        {open && (
+          <div className={styles.calendar} role="dialog" aria-label="Choose a period">
+            <div className={styles.calTabs}>
+              <button type="button" className={view === 'months' ? styles.calTabOn : ''} onClick={() => { setView('months'); setAnchor(null); }}><i className="bi bi-calendar3 me-1" />Months &amp; years</button>
+              <button type="button" className={view === 'days' ? styles.calTabOn : ''} onClick={() => { setView('days'); setAnchor(null); }}><i className="bi bi-calendar-day me-1" />Days</button>
+            </div>
+
+            {view === 'months' ? (
+              <>
+                <div className={styles.calNav}>
+                  <button type="button" aria-label="Previous year" disabled={year <= years[0]} onClick={() => setYear(year - 1)}><i className="bi bi-chevron-left" /></button>
+                  <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+                    {years.map((y) => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                  <button type="button" aria-label="Next year" disabled={year >= years[years.length - 1]} onClick={() => setYear(year + 1)}><i className="bi bi-chevron-right" /></button>
+                </div>
+                <div className={styles.calMonths}>
+                  {MONTH_NAMES.map((name, i) => { const m = `${year}-${String(i + 1).padStart(2, '0')}`; return cell(m, monthOk(m), name); })}
+                </div>
+                <div className={styles.calQuickLabel}>Quarters</div>
+                <div className={styles.calQuick}>
+                  {quick.quarters.map((q) => <button key={q.short} type="button" disabled={!periodOk(q.period)} className={period?.value === q.period.value ? styles.calQuickOn : ''} title={q.period.label} onClick={() => choose(q.period)}>{q.short}</button>)}
+                </div>
+                <div className={styles.calQuickLabel}>Years</div>
+                <div className={styles.calQuick}>
+                  {quick.years.map((q) => <button key={q.short} type="button" disabled={!periodOk(q.period)} className={period?.value === q.period.value ? styles.calQuickOn : ''} title={q.period.label} onClick={() => choose(q.period)}>{q.short === 'Whole year' ? `All of ${year}` : q.short}</button>)}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.calNav}>
+                  <button type="button" aria-label="Previous month" disabled={shownMonth <= firstMonth} onClick={() => setShownMonth(shiftMonth(shownMonth, -1))}><i className="bi bi-chevron-left" /></button>
+                  <span className="fw-bold">{MONTH_NAMES[Number(shownMonth.slice(5, 7)) - 1]} {shownMonth.slice(0, 4)}</span>
+                  <button type="button" aria-label="Next month" disabled={shownMonth >= lastMonth} onClick={() => setShownMonth(shiftMonth(shownMonth, 1))}><i className="bi bi-chevron-right" /></button>
+                </div>
+                <div className={styles.calDays}>
+                  {WEEKDAYS.map((d) => <span key={d} className={styles.calWeekday}>{d}</span>)}
+                  {dayGrid(shownMonth).flat().map((d, i) => (d ? cell(d, d >= minDay && d <= maxDay, Number(d.slice(8)), styles.calDay) : <span key={`b${i}`} />))}
+                </div>
+              </>
+            )}
+
+            <div className={styles.calFooter}>
+              <span className="small text-muted">
+                {anchor ? `Now click the last ${view === 'days' ? 'day' : 'month'} of the period, or close to keep ${period?.label}.` : `Click one ${view === 'days' ? 'day' : 'month'}, or two for a range.`}
+              </span>
+              <div className="d-flex gap-2">
+                <Button size="sm" variant="light" onClick={() => choose(null)}>All time</Button>
+                <Button size="sm" className={styles.primaryButton} onClick={() => { setAnchor(null); setOpen(false); }}>Done</Button>
+              </div>
+            </div>
+          </div>
         )}
-        {calendar && (
-          <>
-            <Form.Control size="sm" type="date" aria-label="From date" value={dayFrom} min={minDay} max={today()} onChange={(e) => setDays(e.target.value, dayTo)} style={{ width: 'auto' }} />
-            <span className="small text-muted">to</span>
-            <Form.Control size="sm" type="date" aria-label="To date" value={dayTo} min={minDay} max={today()} onChange={(e) => setDays(dayFrom, e.target.value)} style={{ width: 'auto' }} />
-          </>
-        )}
-        {period && <Button size="sm" variant="light" onClick={() => pick('')}><i className="bi bi-x-lg me-1" />Clear</Button>}
       </div>
       {undated && period && <div className="small text-muted no-print">This page always shows all time; the period doesn’t change it.</div>}
       <div className="d-none d-print-block fw-bold">Period: {period ? period.label : 'All time'}</div>
