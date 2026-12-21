@@ -1,15 +1,16 @@
 :root {
   color-scheme: light;
 
-  /* Official NREP brand palette */
-  --nrep-blue: #2E9ECC;
-  --nrep-blue-rgb: 46, 158, 204;
+  /* App colours (CLAUDE.md): primary Dark Teal #054653, secondary Vibrant Teal
+     #14B8A6. The --nrep-*blue names are kept so every rule using them follows. */
+  --nrep-blue: #14B8A6;
+  --nrep-blue-rgb: 20, 184, 166;
   --nrep-orange: #EFA74F;
   --nrep-orange-rgb: 239, 167, 79;
   --nrep-black: #000000;
   --nrep-white: #FFFFFF;
-  --nrep-deep-blue: #357C9D;
-  --nrep-deep-blue-rgb: 53, 124, 157;
+  --nrep-deep-blue: #054653;
+  --nrep-deep-blue-rgb: 5, 70, 83;
   --nrep-green: #1A8C4D;
   --nrep-green-rgb: 26, 140, 77;
   --nrep-brown: #7B4404;
@@ -24,7 +25,7 @@
   --nrep-card-shadow: 0 1px 2px rgba(5, 70, 83, 0.06), 0 8px 24px rgba(5, 70, 83, 0.07);
   --nrep-text: #17262D;
   --nrep-muted: #667982;
-  --nrep-soft-blue: #EAF6FB;
+  --nrep-soft-blue: #E6F4F3;
   --nrep-soft-orange: #FFF4E6;
   --nrep-soft-green: #E9F5EE;
   --nrep-soft-brown: #F5EEE7;
@@ -33,9 +34,9 @@
   --nrep-danger-rgb: 220, 53, 69;
   --nrep-danger-text: #842029;
   --nrep-soft-danger: #F8D7DA;
-  --nrep-blue-text: #245D75;
+  --nrep-blue-text: #054653;
   --nrep-green-text: #146C43;
-  --nrep-link-hover: #245D75;
+  --nrep-link-hover: #04363F;
 
   /* Typography */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
@@ -86,8 +87,8 @@
   --info-color: var(--nrep-blue);
 
   /* Bootstrap overrides */
-  --bs-primary: var(--nrep-blue);
-  --bs-primary-rgb: var(--nrep-blue-rgb);
+  --bs-primary: var(--nrep-deep-blue);
+  --bs-primary-rgb: var(--nrep-deep-blue-rgb);
   --bs-secondary: var(--nrep-deep-blue);
   --bs-secondary-rgb: var(--nrep-deep-blue-rgb);
   --bs-success: var(--nrep-green);
@@ -122,28 +123,28 @@
 }
 
 .btn-primary {
-  --bs-btn-color: var(--nrep-text);
-  --bs-btn-bg: var(--nrep-blue);
-  --bs-btn-border-color: var(--nrep-blue);
+  --bs-btn-color: var(--nrep-white);
+  --bs-btn-bg: var(--nrep-deep-blue);
+  --bs-btn-border-color: var(--nrep-deep-blue);
   --bs-btn-hover-color: var(--nrep-white);
-  --bs-btn-hover-bg: var(--nrep-deep-blue);
-  --bs-btn-hover-border-color: var(--nrep-deep-blue);
+  --bs-btn-hover-bg: var(--nrep-link-hover);
+  --bs-btn-hover-border-color: var(--nrep-link-hover);
   --bs-btn-active-color: var(--nrep-white);
   --bs-btn-active-bg: var(--nrep-link-hover);
   --bs-btn-active-border-color: var(--nrep-link-hover);
-  --bs-btn-disabled-color: var(--nrep-text);
-  --bs-btn-disabled-bg: var(--nrep-blue);
-  --bs-btn-disabled-border-color: var(--nrep-blue);
-  background-color: var(--nrep-blue) !important;
-  border-color: var(--nrep-blue) !important;
-  color: var(--nrep-text) !important;
+  --bs-btn-disabled-color: var(--nrep-white);
+  --bs-btn-disabled-bg: var(--nrep-deep-blue);
+  --bs-btn-disabled-border-color: var(--nrep-deep-blue);
+  background-color: var(--nrep-deep-blue) !important;
+  border-color: var(--nrep-deep-blue) !important;
+  color: var(--nrep-white) !important;
 }
 
 .btn-primary:hover,
 .btn-primary:active,
 .btn-primary.show {
-  background-color: var(--nrep-deep-blue) !important;
-  border-color: var(--nrep-deep-blue) !important;
+  background-color: var(--nrep-link-hover) !important;
+  border-color: var(--nrep-link-hover) !important;
   color: var(--nrep-white) !important;
 }
 
@@ -171,7 +172,7 @@
 }
 
 .border-primary {
-  border-color: var(--nrep-blue) !important;
+  border-color: var(--nrep-deep-blue) !important;
 }
 
 .border-secondary {
