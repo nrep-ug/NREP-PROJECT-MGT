@@ -36,7 +36,7 @@ export function DistrictSelect({ projectId, value, onChange, districts, placehol
           <Button className={styles.primaryButton} disabled={!name.trim() || mutation.isPending} onClick={add}>Add</Button>
           <Button variant="light" onClick={() => { setAdding(false); setError(''); }}>Cancel</Button>
         </InputGroup>
-        {error && <Form.Text className="text-danger">{error}</Form.Text>}
+        {error && <div className="alert alert-danger py-1 px-2 small mt-1 mb-0" role="alert">{error} The district was not added.</div>}
       </>
     );
   }

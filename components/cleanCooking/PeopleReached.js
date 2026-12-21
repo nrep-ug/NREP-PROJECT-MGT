@@ -232,6 +232,13 @@ export default function PeopleReached({ projectId, period, onNavigate }) {
             { label: 'Ugandans', value: s.nationality.ugandan, color: PRIMARY }, { label: 'Refugees', value: s.nationality.refugee, color: SECONDARY },
             { label: 'Foreigners', value: s.nationality.foreigner, color: '#1F6FB2' }, { label: 'Not recorded', value: s.nationality.notRecorded, color: GREY },
           ]} />
+          {s.audience && (
+            <SplitBar title="Category" parts={[
+              { label: 'Academia', value: s.audience.academia, color: PRIMARY }, { label: 'Religious', value: s.audience.religious, color: SECONDARY },
+              { label: 'Cultural', value: s.audience.cultural, color: '#1F6FB2' }, { label: 'General public', value: s.audience.general_public, color: '#B7791F' },
+              { label: 'Not recorded', value: s.audience.notRecorded, color: GREY },
+            ]} />
+          )}
         </ChartPanel>
 
         <ChartPanel id="size" title="Events by size" note="How many events had each number of people.">

@@ -76,6 +76,27 @@ export default function CleanCookingTab({ project, user, showToast }) {
               >
                 {mutation.isPending ? 'Enabling…' : 'Enable Clean Cooking'}
               </Button>
+            ) : null}
+            {user?.isAdmin ? (
+              <div className="mt-3 pt-3 border-top">
+                <p className="small text-muted mb-2">
+                  Only need to log events and the people reached (for example Power for Food)? Switch on just the participant log: the project gets its own <b>People reached</b> tab, with the same form, map and period filter.
+                </p>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  disabled={mutation.isPending}
+                  onClick={() => mutation.mutate({ method: 'POST', body: { module: 'participant_log' } }, {
+                    onSuccess: () => {
+                      showToast?.('Participant log switched on. Open the People reached tab.', 'success');
+                      router.push(`/projects/${project.$id}?tab=people-reached`);
+                    },
+                    onError: (error) => showToast?.(error.message, 'danger'),
+                  })}
+                >
+                  <i className="bi bi-person-lines-fill me-1" />Switch on only the participant log
+                </Button>
+              </div>
             ) : (
               <p className="small text-muted mb-0">Ask an administrator to enable it.</p>
             )}

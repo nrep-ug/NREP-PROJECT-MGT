@@ -4,16 +4,18 @@
  * POST: add a district { name }
  */
 import { adminDatabases, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
-import { CC, ccHandler, HttpError, listAll, readBody } from '@/lib/cleanCooking/service';
+import { CC, participantHandler, HttpError, listAll, readBody } from '@/lib/cleanCooking/service';
 import { cleanText, nameKey } from '@/lib/cleanCooking/domain';
 
-export const GET = ccHandler('read', async ({ params }) => {
+export const GET = participantHandler('read', async ({ params }) => {
   const districts = await listAll(CC.DISTRICTS, [Query.equal('projectId', params.projectId)]);
   districts.sort((a, b) => a.name.localeCompare(b.name));
   return { districts };
 });
 
-export const POST = ccHandler('write', async ({ request, context, params }) => {
+// Anyone who may log participants may add a district they worked in (it is
+// only a name list); 'write' here blocked team members from saving new places.
+export const POST = participantHandler('contribute', async ({ request, context, params }) => {
   const body = await readBody(request);
   const raw = cleanText(body.name, 100);
   if (!raw) throw new HttpError(400, 'District name is required.', 'VALIDATION_ERROR');

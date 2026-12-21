@@ -74,3 +74,26 @@ test('media: every placement falls in exactly one quarter, so the quarters add u
   const total = group('Quarters').reduce((n, q) => n + summarizeMedia(MEDIA_PLACEMENTS.filter((m) => inPeriod(m.date, q))).totalReach, 0);
   assert.equal(total, summarizeMedia().totalReach);
 });
+
+test('calendar periods: exact days from the date picker', () => {
+  const p = parsePeriod('2025-06-15..2025-07-20');
+  assert.equal(p.label, '15 Jun – 20 Jul 2025');
+  assert.equal(parsePeriod('2025-06-03..2025-06-09').label, '3–9 Jun 2025');
+  assert.equal(parsePeriod('2025-12-20..2026-01-05').label, '20 Dec 2025 – 5 Jan 2026');
+  assert.equal(parsePeriod('2025-06-05..2025-06-05').label, '5 Jun 2025');
+  assert.ok(inPeriod('2025-06-15', p));
+  assert.ok(inPeriod('2025-07-20T10:00:00.000Z', p));
+  assert.ok(!inPeriod('2025-06-14', p));
+  assert.ok(!inPeriod('2025-07-21', p));
+  assert.equal(parsePeriod('2025-07-20..2025-06-15'), null, 'end before start');
+  assert.equal(parsePeriod('2025-06-31..2025-07-02'), null, 'no such day');
+  assert.equal(parsePeriod('2025-06..2025-07-02'), null, 'months and days not mixed');
+  // Company sales: only records completely inside the days count.
+  const sales = [
+    { periodStart: '2025-06-20', periodEnd: '2025-07-10', quantity: 5 },
+    { periodStart: '2025-06-01', periodEnd: '2025-07-10', quantity: 7 },
+  ];
+  const { sales: inside, partly } = splitSalesByPeriod(sales, p);
+  assert.equal(inside.length, 1);
+  assert.deepEqual(partly, { records: 1, quantity: 7 });
+});
