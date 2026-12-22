@@ -5,6 +5,7 @@ import { Spinner } from 'react-bootstrap';
 import { useAuth } from '@/hooks/useAuth';
 import { databases, Query, COLLECTIONS, DB_ID } from '@/lib/appwriteClient';
 import UserProfileView from '@/components/user/UserProfileView';
+import ChangePasswordCard from '@/components/user/ChangePasswordCard';
 import Toast, { useToast } from '@/components/Toast';
 import AppLayout from '@/components/AppLayout';
 
@@ -99,6 +100,7 @@ export default function ClientProfilePage() {
             </div>
 
             <UserProfileView user={profileData} />
+            <ChangePasswordCard showToast={showToast} />
         </AppLayout>
     );
 }

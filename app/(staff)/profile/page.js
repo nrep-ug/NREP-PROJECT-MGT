@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { databases, Query, COLLECTIONS, DB_ID } from '@/lib/appwriteClient';
 import AppLayout from '@/components/AppLayout';
 import UserProfileView from '@/components/user/UserProfileView';
+import ChangePasswordCard from '@/components/user/ChangePasswordCard';
 import Toast, { useToast } from '@/components/Toast';
 
 export default function StaffProfilePage() {
@@ -101,6 +102,7 @@ export default function StaffProfilePage() {
             </div>
 
             <UserProfileView user={profileData} />
+            <ChangePasswordCard showToast={showToast} />
         </AppLayout>
     );
 }
