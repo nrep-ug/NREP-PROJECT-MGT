@@ -1,13 +1,16 @@
 /**
  * Which Clean Cooking sections each team member may open.
- * GET: team members, whether they have every section, and their sections.
- * PUT { accountId, sections }: save one member's sections.
+ * GET: team members, whether they have every section, their sections and
+ *      whether they publish to the public map (quality assurance).
+ * PUT { accountId, sections }: save one member's sections; 'publish' in the
+ *      list is the quality-assurance tick. People with every section through
+ *      their role can still be given (only) that tick.
  * Only people with every section themselves (admins, organisation managers,
  * the project's owner/manager/lead) may see or change this.
  */
 import { adminDatabases, adminTeams, adminUsers, DB_ID, ID, Query } from '@/lib/appwriteAdmin';
 import { CC, HttpError, PARTICIPANT_MODULES, ccHandler, readBody } from '@/lib/cleanCooking/service';
-import { cleanSections, hasFullAccess, sectionsFor } from '@/lib/cleanCooking/sectionAccess';
+import { PUBLISH_KEY, canPublish, cleanSections, hasFullAccess, sectionsFor } from '@/lib/cleanCooking/sectionAccess';
 
 const notThere = (error) => { if (error?.code === 404) return { documents: [] }; throw error; };
 
@@ -42,7 +45,7 @@ export const GET = ccHandler('read', async ({ params, access }) => {
     members: members
       .map((m) => {
         const record = records.documents.find((r) => r.accountId === m.accountId) || null;
-        return { ...m, saved: Boolean(record), sections: sectionsFor({ full: m.fullAccess, record, hasEntered: enteredBy.has(m.accountId) }) };
+        return { ...m, saved: Boolean(record), sections: sectionsFor({ full: m.fullAccess, record, hasEntered: enteredBy.has(m.accountId) }), publishes: canPublish(record) };
       })
       .sort((a, b) => Number(b.fullAccess) - Number(a.fullAccess) || a.name.localeCompare(b.name)),
   };
@@ -53,8 +56,8 @@ export const PUT = ccHandler('read', async ({ request, context, params, access }
   const body = await readBody(request);
   const member = (await teamMembers(access.project)).find((m) => m.accountId === body.accountId);
   if (!member) throw new HttpError(400, 'That person is not on this project team.', 'VALIDATION_ERROR');
-  if (member.fullAccess) throw new HttpError(400, `${member.name} already sees every section through their role.`, 'VALIDATION_ERROR');
-  const sections = cleanSections(body.sections);
+  // Full access already covers the sections; only the publish tick is theirs to change.
+  const sections = member.fullAccess ? cleanSections(body.sections).filter((key) => key === PUBLISH_KEY) : cleanSections(body.sections);
   const existing = await adminDatabases.listDocuments(DB_ID, CC.SECTION_ACCESS, [
     Query.equal('projectId', params.projectId), Query.equal('accountId', member.accountId), Query.limit(1),
   ]).catch((error) => {
@@ -65,5 +68,5 @@ export const PUT = ccHandler('read', async ({ request, context, params, access }
   const record = existing.documents[0]
     ? await adminDatabases.updateDocument(DB_ID, CC.SECTION_ACCESS, existing.documents[0].$id, fields)
     : await adminDatabases.createDocument(DB_ID, CC.SECTION_ACCESS, ID.unique(), { projectId: params.projectId, accountId: member.accountId, ...fields });
-  return { accountId: member.accountId, sections: record.sections };
+  return { accountId: member.accountId, sections: record.sections, publishes: canPublish(record) };
 }, { modules: PARTICIPANT_MODULES });

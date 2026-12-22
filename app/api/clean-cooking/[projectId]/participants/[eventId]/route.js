@@ -23,8 +23,11 @@ export const PATCH = participantHandler('contribute', async ({ request, context,
     participantFields(merged, { requireActivity: Boolean(existing.activityId || existing.logframeCode) || !existing.importKey }),
     existing
   );
-  // Category cleared on an event that had one.
-  if (fields.audience === undefined && existing.audience) fields.audience = null;
+  // Category or place cleared on an event that had one.
+  for (const key of ['audience', 'subcountyCode', 'placeOther']) if (fields[key] === undefined && existing[key]) fields[key] = null;
+  // Without an official sub-county it can't be placed, so it leaves the public map.
+  // A change by anyone but quality assurance also takes it off until it is checked again.
+  if (existing.publicMap && (!fields.subcountyCode || !access.canPublish)) fields.publicMap = false;
   if (fields.context !== existing.context) assertCanAddParticipants(rights, fields.context);
   if (fields.activityId !== existing.activityId) await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.updateDocument(DB_ID, CC.PARTICIPANT_EVENTS, params.eventId, {
