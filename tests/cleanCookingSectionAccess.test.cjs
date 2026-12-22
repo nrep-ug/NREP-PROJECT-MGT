@@ -46,3 +46,19 @@ test('section access: dashboard-only events keep numbers, not people or places',
   assert.equal(out.audience, 'religious');
   assert.equal(out.activityDate, '2026-12-10');
 });
+
+test('quality assurance: only a "publish" tick lets someone publish, never a role', () => {
+  const { canPublish, PUBLISH_KEY } = require('../lib/cleanCooking/sectionAccess');
+  assert.equal(PUBLISH_KEY, 'publish');
+  assert.equal(canPublish({ sections: ['participants', 'publish'] }), true);
+  assert.equal(canPublish({ sections: ['participants'] }), false);
+  assert.equal(canPublish(null), false);
+  // Full access through a role does not include publishing.
+  assert.equal(sectionsFor({ full: true }).includes('publish'), false);
+});
+
+test('quality assurance: the publish tick is kept, and brings the participant log with it', () => {
+  assert.deepEqual(cleanSections(['publish', 'hubs', 'publish']), ['hubs', 'publish']);
+  assert.deepEqual(sectionsFor({ record: { sections: ['publish'] } }), ['participants']);
+  assert.deepEqual(sectionsFor({ record: { sections: ['hubs', 'publish'] } }), ['participants', 'hubs']);
+});

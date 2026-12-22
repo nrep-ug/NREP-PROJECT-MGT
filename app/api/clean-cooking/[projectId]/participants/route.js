@@ -43,7 +43,7 @@ export const GET = participantHandler('read', async ({ params, access, context }
 });
 
 export const POST = participantHandler('contribute', async ({ request, context, params, access }) => {
-  const fields = await linkLogframeActivity(params.projectId, participantFields(await readBody(request), { requireActivity: true }));
+  const fields = await linkLogframeActivity(params.projectId, participantFields(await readBody(request), { requireActivity: true, requirePlace: true }));
   assertCanAddParticipants(await getParticipantRights({ access, context, projectId: params.projectId }), fields.context);
   await assertActivityInProject(params.projectId, fields.activityId);
   const event = await adminDatabases.createDocument(DB_ID, CC.PARTICIPANT_EVENTS, ID.unique(), {

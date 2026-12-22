@@ -243,7 +243,7 @@ export default function LogframeTab({ project, showToast }) {
           <SectionCard
             className="mb-3"
             title="Logframe"
-            description={view === 'matrix' ? 'What the project wants to achieve, how it is measured, and who does what. Read each row from left to right.' : 'Laid out like the donor workbook, for the whole team. The detailed budget is in Finance.'}
+            description={view === 'matrix' ? 'What the project wants to achieve, how it is measured, and who does what. Read each row from left to right.' : `Laid out like the donor workbook, for the whole team.${data.canViewBudget ? ' The detailed budget is in Finance.' : ''}`}
             action={(
               <div className="d-flex flex-wrap justify-content-end gap-2">
                 {data.canEditStatus && activities > 0 && (

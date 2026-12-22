@@ -153,14 +153,14 @@ test('logframe: the dates of a result cover all the activities under it', () => 
   assert.equal(plannedSpan({ children: [] }), null);
 });
 
-test('budgets: finance, admins, project heads and Team Leads see them, the rest of the team does not', () => {
+test('budgets: finance, admins and project heads see them; Team Leads and the rest of the team do not', () => {
   const { canSeeBudget, canOpenFinance } = require('../lib/budgetAccess');
   assert.equal(canSeeBudget({ labels: ['staff'], financeRoles: ['finance_reviewer'] }, ['member']), true);
   assert.equal(canSeeBudget({ labels: ['staff', 'admin'], financeRoles: [] }), true);
   assert.equal(canSeeBudget({ labels: ['staff'], financeRoles: [] }, ['manager']), true);
   assert.equal(canSeeBudget({ labels: ['staff'], financeRoles: [] }, ['member']), false);
-  // Team Leads see their project's figures, but not the Finance tab.
-  assert.equal(canSeeBudget({ labels: ['staff'], financeRoles: [] }, ['member', 'lead']), true);
+  // Team Leads are not in Finance: no amounts and no Finance tab.
+  assert.equal(canSeeBudget({ labels: ['staff'], financeRoles: [] }, ['member', 'lead']), false);
   assert.equal(canOpenFinance({ labels: ['staff'], financeRoles: [] }, ['member', 'lead']), false);
   assert.equal(canOpenFinance({ labels: ['staff'], financeRoles: [] }, ['owner']), true);
   assert.equal(canSeeBudget(null, ['owner']), false);

@@ -17,7 +17,6 @@ import Link from 'next/link';
 import { Alert, Badge, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import {
   useCleanCookingDataOwners,
-  useCleanCookingDistricts,
   useCleanCookingMutation,
   useCleanCookingParticipants,
 } from '@/hooks/useCleanCooking';
@@ -30,7 +29,8 @@ import SectionCard from '@/components/ui/SectionCard';
 import EmptyState from '@/components/ui/EmptyState';
 import { EXHIBITION_FACTOR, EXHIBITION_MAX_DAYS, EXHIBITION_MIN_DAYS, PARTICIPANT_OPTIONS, exhibitionDays, participantLabel, peopleReached, summarizeParticipantLog } from '@/lib/cleanCooking/participantDomain';
 import { inPeriod } from '@/lib/cleanCooking/period';
-import { DistrictSelect } from './ChampionsPanel';
+import { placeOf } from '@/lib/cleanCooking/adminUnits';
+import PlaceSelect from './PlaceSelect';
 import styles from './CleanCooking.module.css';
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-UG');
@@ -40,7 +40,7 @@ const CONTEXT_SHORT = { humanitarian: 'Humanitarian', development: 'Development'
 const NUMBER_KEYS = ['exhibitionDays', 'total', 'male', 'female', 'age18to24', 'age25to35', 'age36plus', 'ugandan', 'refugee', 'foreigner', 'maleRefugee', 'femaleRefugee', 'disabilityYes'];
 const EMPTY = {
   source: 'nrep', engagementType: 'awareness_outreach', engagementOther: '', eventName: '', description: '',
-  activityDate: '', startDate: '', endDate: '', activityId: '', logframeCode: '', district: '', venue: '', context: 'development', audience: '', responsiblePerson: '',
+  activityDate: '', startDate: '', endDate: '', activityId: '', logframeCode: '', district: '', subcountyCode: '', placeOther: '', venue: '', context: 'development', audience: '', responsiblePerson: '',
   ageSplitEstimated: false, isExhibition: false, notRecorded: [],
   exhibitionDays: '',
   ...Object.fromEntries(NUMBER_KEYS.map((k) => [k, ''])),
@@ -137,10 +137,11 @@ function ActivityOptions({ activities, userId }) {
   );
 }
 
-function EventModal({ show, onHide, projectId, userId, event, preset, districts, activities, logframeItems, codeOf, canAdd, showToast }) {
+function EventModal({ show, onHide, projectId, userId, event, preset, activities, logframeItems, codeOf, canAdd, canPublish = false, showToast }) {
   const mutation = useCleanCookingMutation(projectId);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
+  const [opened, setOpened] = useState(0); // remounts the place picker each time the form opens
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleNotRecorded = (group) => setForm((f) => ({
     ...f, notRecorded: f.notRecorded.includes(group) ? f.notRecorded.filter((g) => g !== group) : [...f.notRecorded, group],
@@ -151,18 +152,30 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
   const activityRequired = !event || Boolean(event.activityId || event.logframeCode) || !event.importKey;
   const useLogframeCodes = logframeItems.some((i) => i.level === 'activity');
 
+  // Quality assurance saves and publishes in one go; the map needs an official sub-county.
+  const [publishing, setPublishing] = useState(null); // null | true (publish) | false (take off the map)
+  const placed = Boolean(placeOf(form.subcountyCode));
   const submit = (e) => {
     e.preventDefault();
     setError('');
+    const publishTo = e.nativeEvent?.submitter?.dataset?.publish;
+    const wantPublic = publishTo === 'yes' ? true : publishTo === 'no' ? false : null;
     const body = { ...form };
     for (const key of NUMBER_KEYS) body[key] = form[key] === '' ? null : Number(form[key]);
-    mutation.mutate(
-      event ? { path: `/participants/${event.$id}`, method: 'PATCH', body } : { path: '/participants', method: 'POST', body },
-      {
-        onSuccess: () => { showToast?.(event ? 'Event updated.' : 'Event added.', 'success'); onHide(); },
-        onError: (err) => setError(err.message),
-      }
-    );
+    setPublishing(wantPublic);
+    mutation.mutateAsync(event ? { path: `/participants/${event.$id}`, method: 'PATCH', body } : { path: '/participants', method: 'POST', body })
+      .then(async (saved) => {
+        const id = saved?.event?.$id || event?.$id;
+        if (wantPublic !== null && id) {
+          await mutation.mutateAsync({ path: `/participants/${id}/publish`, method: 'PATCH', body: { publicMap: wantPublic } });
+          showToast?.(wantPublic ? 'Saved and published to the public map.' : 'Saved and taken off the public map.', 'success');
+        } else {
+          showToast?.(event ? 'Event updated.' : 'Event added.', 'success');
+        }
+        onHide();
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setPublishing(null));
   };
 
   return (
@@ -175,6 +188,7 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
         // Events linked to a project activity set up from the logframe show its code.
         if (!next.logframeCode && next.activityId) next.logframeCode = codeOf(next.activityId) || '';
         setForm(next);
+        setOpened((n) => n + 1);
       }}
       centered
       size="xl"
@@ -306,10 +320,15 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
               <Form.Label>Event end</Form.Label>
               <Form.Control type="date" value={form.endDate} onChange={set('endDate')} min={form.activityDate || undefined} />
             </Form.Group>
-            <Form.Group className="col-sm-6 mb-2">
-              <Form.Label>District</Form.Label>
-              <DistrictSelect projectId={projectId} value={form.district} onChange={(name) => setForm((f) => ({ ...f, district: name }))} districts={districts} placeholder="Choose district…" />
-            </Form.Group>
+            <div className="col-12 mb-2">
+              <PlaceSelect
+                key={opened}
+                idPrefix="event-place"
+                value={form}
+                onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+                requirePlace={!event}
+              />
+            </div>
             <Form.Group className="col-sm-6 mb-2">
               <Form.Label>Venue / settlement <span className="text-muted small">(optional)</span></Form.Label>
               <Form.Control value={form.venue} onChange={set('venue')} maxLength={160} placeholder="e.g. Nakivale, Bombo Barracks" />
@@ -370,8 +389,27 @@ function EventModal({ show, onHide, projectId, userId, event, preset, districts,
           </div>
         </Modal.Body>
         <Modal.Footer>
+          {canPublish && (
+            <span className="small text-muted me-auto">
+              {event?.publicMap
+                ? <><i className="bi bi-globe-americas me-1" />On the public map. Saving keeps it there.</>
+                : placed ? 'Quality assurance: check the figures, then publish.' : 'Choose the sub-county from the list to publish this event.'}
+            </span>
+          )}
           <Button variant="light" onClick={onHide}>Cancel</Button>
-          <Button type="submit" className={styles.primaryButton} disabled={mutation.isPending || blocked}>{mutation.isPending ? 'Saving…' : 'Save event'}</Button>
+          {canPublish && event?.publicMap && (
+            <Button type="submit" variant="outline-secondary" data-publish="no" disabled={mutation.isPending || blocked}>
+              {publishing === false ? 'Saving…' : 'Save and take off the map'}
+            </Button>
+          )}
+          <Button type="submit" className={canPublish && !event?.publicMap ? styles.secondaryButton : styles.primaryButton} disabled={mutation.isPending || blocked}>
+            {mutation.isPending && publishing === null ? 'Saving…' : 'Save event'}
+          </Button>
+          {canPublish && !event?.publicMap && (
+            <Button type="submit" className={styles.primaryButton} data-publish="yes" disabled={mutation.isPending || blocked || !placed} title={placed ? 'Save, then show this event on the public map' : 'Choose the sub-county from the list first'}>
+              <i className="bi bi-globe-americas me-1" />{publishing ? 'Publishing…' : 'Save and publish'}
+            </Button>
+          )}
         </Modal.Footer>
       </Form>
     </Modal>
@@ -429,19 +467,19 @@ function eventSheet(events, { eventCode, logframeTitle, activityName }) {
   const off = (e, group, v) => (e.notRecorded?.includes(group) ? '' : v ?? '');
   return {
     name: 'Participant log',
-    widths: [12, 12, 12, 12, 34, 30, 12, 34, 16, 20, 14, 16, 22, 18, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 12, 14, 12],
+    widths: [12, 12, 12, 12, 34, 30, 12, 34, 12, 16, 18, 20, 20, 14, 16, 22, 18, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 12, 14, 12, 12],
     rows: [
-      ['Date held', 'Start', 'End', 'Activity code', 'Activity', 'Event', 'Who ran it', 'Type', 'District', 'Venue', 'Context', 'Category', 'Responsible', 'Entered by',
+      ['Date held', 'Start', 'End', 'Activity code', 'Activity', 'Event', 'Who ran it', 'Type', 'Region', 'District', 'County', 'Sub-county / place', 'Venue', 'Context', 'Category', 'Responsible', 'Entered by',
         'Total', 'Male', 'Female', 'Age 18–24', 'Age 25–35', 'Age 36+', 'Ugandans', 'Refugees', 'Foreigners', 'Refugee men', 'Refugee women', 'With a disability',
-        'Exhibition days', 'People reached', 'Review'],
+        'Exhibition days', 'People reached', 'Review', 'On public map'],
       ...events.map((e) => [
         e.activityDate || '', e.startDate || '', e.endDate || '', eventCode(e) || '', logframeTitle[eventCode(e)] || activityName[e.activityId] || '',
         e.eventName || '', e.source === 'third_party' ? 'Partner' : 'NREP',
         e.engagementType === 'other' ? e.engagementOther || 'Other' : participantLabel('engagementType', e.engagementType),
-        e.district || '', e.venue || '', participantLabel('context', e.context), e.audience ? participantLabel('audience', e.audience).split(' (')[0] : '', e.responsiblePerson || '', enteredByText(e),
+        placeOf(e.subcountyCode)?.region || '', e.district || '', placeOf(e.subcountyCode)?.county || '', placeOf(e.subcountyCode)?.subcounty || e.placeOther || '', e.venue || '', participantLabel('context', e.context), e.audience ? participantLabel('audience', e.audience).split(' (')[0] : '', e.responsiblePerson || '', enteredByText(e),
         e.total ?? '', off(e, 'sex', e.male), off(e, 'sex', e.female), off(e, 'age', e.age18to24), off(e, 'age', e.age25to35), off(e, 'age', e.age36plus),
         off(e, 'nationality', e.ugandan), off(e, 'nationality', e.refugee), off(e, 'nationality', e.foreigner), e.maleRefugee ?? '', e.femaleRefugee ?? '',
-        off(e, 'disability', e.disabilityYes), e.exhibitionDays ?? '', peopleReached(e), e.reviewStatus === 'needs_review' ? 'Needs review' : 'Checked',
+        off(e, 'disability', e.disabilityYes), e.exhibitionDays ?? '', peopleReached(e), e.reviewStatus === 'needs_review' ? 'Needs review' : 'Checked', e.publicMap ? 'Yes' : '',
       ]),
     ],
   };
@@ -449,7 +487,6 @@ function eventSheet(events, { eventCode, logframeTitle, activityName }) {
 
 export default function ParticipantsPanel({ projectId, period, userId, access, showToast, initialActivity = null }) {
   const query = useCleanCookingParticipants(projectId);
-  const districtsQuery = useCleanCookingDistricts(projectId);
   const activitiesQuery = useProjectMilestones(projectId);
   const activities = useMemo(() => activitiesQuery.data || [], [activitiesQuery.data]);
   const activityName = useMemo(() => Object.fromEntries(activities.map((a) => [a.$id, a.name])), [activities]);
@@ -508,6 +545,14 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
   const anyAdd = canAdd.humanitarian || canAdd.development;
   const mineCount = events.filter((e) => e.isMine).length;
   const needsReview = nrep.needsReview + thirdParty.needsReview;
+
+  const publish = (event) => {
+    const publicMap = !event.publicMap;
+    mutation.mutate({ path: `/participants/${event.$id}/publish`, method: 'PATCH', body: { publicMap } }, {
+      onSuccess: () => showToast?.(publicMap ? 'Shown on the public map.' : 'Removed from the public map.', 'success'),
+      onError: (err) => showToast?.(err.message, 'danger'),
+    });
+  };
 
   const remove = (event) => {
     if (!window.confirm(`Delete the ${event.district} event of ${eventDates(event)}? This can't be undone.`)) return;
@@ -607,7 +652,10 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
                           : <span className="text-muted">Not linked to an activity</span>}
                       </div>
                     </td>
-                    <td>{e.district}{e.venue ? <div className="small text-muted">{e.venue}</div> : null}</td>
+                    <td>
+                      {placeOf(e.subcountyCode) ? <>{placeOf(e.subcountyCode).subcounty}<div className="small text-muted">{e.district}</div></> : <>{e.district}{e.placeOther ? <div className="small text-muted">{e.placeOther}</div> : null}</>}
+                      {e.venue ? <div className="small text-muted">{e.venue}</div> : null}
+                    </td>
                     <td>
                       {enteredByText(e)}
                       <div className="small text-muted text-nowrap">{shortDate(recordedOn(e))}</div>
@@ -619,6 +667,23 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
                       {e.reviewStatus === 'needs_review' && <Badge bg="warning" text="dark" className="me-2" title={e.reviewNotes || ''}>Needs review</Badge>}
                       {e.canEdit && (
                         <Button size="sm" variant="light" onClick={() => setEditing(e)} aria-label="Edit event"><i className="bi bi-pencil" /></Button>
+                      )}
+                      {!access.canPublish && e.publicMap && (
+                        <i className="bi bi-globe-americas ms-2 text-success" title="On the public map. Editing it takes it off until quality assurance publishes it again." aria-label="On the public map" />
+                      )}
+                      {access.canPublish && (
+                        <Button
+                          size="sm"
+                          variant="light"
+                          className={`ms-1 ${e.publicMap ? styles.publishedButton : ''}`}
+                          disabled={!placeOf(e.subcountyCode) || mutation.isPending}
+                          onClick={() => publish(e)}
+                          aria-pressed={Boolean(e.publicMap)}
+                          aria-label={e.publicMap ? 'Remove from the public map' : 'Show on the public map'}
+                          title={!placeOf(e.subcountyCode) ? 'Add the sub-county to show it on the public map' : e.publicMap ? 'On the public map — click to remove' : 'Show on the public map'}
+                        >
+                          <i className={`bi ${e.publicMap ? 'bi-globe-americas' : 'bi-globe'}`} />
+                        </Button>
                       )}
                       {access.canManage && (
                         <Button size="sm" variant="light" className="ms-1" onClick={() => remove(e)} aria-label="Delete event"><i className="bi bi-trash" /></Button>
@@ -642,8 +707,8 @@ export default function ParticipantsPanel({ projectId, period, userId, access, s
         activities={activities}
         logframeItems={logframeItems}
         codeOf={codeOf}
-        districts={districtsQuery.data || []}
         canAdd={canAdd}
+        canPublish={Boolean(access.canPublish)}
         showToast={showToast}
       />
     </div>

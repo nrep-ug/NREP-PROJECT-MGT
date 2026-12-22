@@ -196,3 +196,30 @@ test('category: academia, religious, cultural or general public (optional)', () 
   ]).nrep;
   assert.deepEqual(s.audience, { academia: 100, religious: 0, cultural: 0, general_public: 40, notRecorded: 10 });
 });
+
+test('place: a sub-county code sets the district; unknown codes are refused', () => {
+  const { districtByName, countiesIn, subcountiesIn } = require('../lib/cleanCooking/adminUnits');
+  const lwampanga = subcountiesIn(countiesIn(districtByName('Nakasongola').code)[0].code).find((s) => s.name === 'Lwampanga');
+  const { record } = validateParticipantEvent({ ...base, district: 'Kampala', subcountyCode: lwampanga.code });
+  assert.equal(record.subcountyCode, lwampanga.code);
+  assert.equal(record.district, 'Nakasongola');
+  assert.equal(record.placeOther, null);
+  assert.throws(() => validateParticipantEvent({ ...base, subcountyCode: 'UGA.999.1' }), /sub-county from the list/);
+});
+
+test('place: new events need a sub-county or a typed place; old ones may have neither', () => {
+  assert.throws(() => validateParticipantEvent(base, { requirePlace: true }), /sub-county/);
+  const typed = validateParticipantEvent({ ...base, placeOther: 'Kiryandongo settlement, cluster K' }, { requirePlace: true }).record;
+  assert.equal(typed.placeOther, 'Kiryandongo settlement, cluster K');
+  assert.equal(typed.subcountyCode, null);
+  assert.equal(validateParticipantEvent(base).record.subcountyCode, null);
+});
+
+test('participant rights: the quality assurance person can open and correct anyone\'s event', () => {
+  const { participantRights } = require('../lib/cleanCooking/participantDomain');
+  const theirs = { context: 'development', createdBy: 'someone' };
+  const qa = participantRights({ access: { canContribute: true, canPublish: true }, owners: { humanitarian: [], development: [] }, accountId: 'me' });
+  assert.equal(qa.canEdit(theirs), true);
+  const plain = participantRights({ access: { canContribute: true }, owners: { humanitarian: [], development: [] }, accountId: 'me' });
+  assert.equal(plain.canEdit(theirs), false);
+});
