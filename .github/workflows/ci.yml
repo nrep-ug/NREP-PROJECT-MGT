@@ -1,0 +1,40 @@
+# Runs on every pull request and on main: the automated tests and a
+# production build. Uses placeholder Appwrite settings (no secrets, never
+# the live database). Lint runs too, but only reports for now: older files
+# still have errors to clear.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_APPWRITE_ENDPOINT: https://appwrite.example.invalid/v1
+      NEXT_PUBLIC_APPWRITE_PROJECT_ID: ci-placeholder
+      APPWRITE_ENDPOINT: https://appwrite.example.invalid/v1
+      APPWRITE_PROJECT_ID: ci-placeholder
+      APPWRITE_API_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Lint (report only)
+        run: npm run lint
+        continue-on-error: true
