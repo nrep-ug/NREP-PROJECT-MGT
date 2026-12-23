@@ -1,0 +1,44 @@
+/* Date dialog, laid out like the phone picker, in the app's teal. */
+.dialog { max-width: 360px !important; }
+.content { border: 0 !important; border-radius: 28px !important; overflow: hidden; background: #fff; box-shadow: 0 18px 48px rgba(5, 70, 83, 0.28); }
+
+.head { padding: 22px 24px 14px; border-bottom: 1px solid #E3EEF0; }
+.kicker { font-size: 0.85rem; color: #4B6B72; }
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+.big { font-size: 2rem; line-height: 1.15; color: var(--cc-primary, #054653); font-weight: 400; }
+
+.iconButton { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--cc-primary, #054653); font-size: 1.1rem; }
+.iconButton:hover:not(:disabled) { background: #E6F7F5; }
+.iconButton:disabled { opacity: 0.3; }
+.iconButton:focus-visible, .monthButton:focus-visible, .day:focus-visible, .year:focus-visible, .textButton:focus-visible { outline: 2px solid var(--cc-secondary, #14B8A6); outline-offset: 2px; }
+
+.body { padding: 8px 12px 0; }
+.navRow { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 6px 12px; }
+.monthButton { border: 0; background: transparent; padding: 6px 4px; border-radius: 8px; font-weight: 600; color: #22383D; font-size: 0.95rem; }
+.monthButton:hover { background: #E6F7F5; }
+.monthButton i { font-size: 0.7rem; color: #4B6B72; }
+.arrows { display: inline-flex; gap: 4px; }
+
+.grid { width: 100%; border-collapse: separate; border-spacing: 0 2px; table-layout: fixed; }
+.grid th { text-align: center; font-weight: 500; font-size: 0.8rem; color: #4B6B72; padding: 6px 0; }
+.grid td { text-align: center; padding: 0; height: 44px; }
+.day { width: 40px; height: 40px; border: 1px solid transparent; border-radius: 50%; background: transparent; color: #22383D; font-size: 0.95rem; }
+.day:hover:not(:disabled) { background: #E6F7F5; }
+.day:disabled { color: #B7C7CA; }
+.dayToday { border-color: var(--cc-secondary, #14B8A6); color: var(--cc-primary, #054653); }
+.dayOn, .dayOn:hover:not(:disabled) { background: var(--cc-secondary, #14B8A6); color: #fff; font-weight: 600; }
+
+.years { display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 6px; height: 288px; overflow-y: auto; padding: 4px 8px 8px; }
+.year { border: 0; border-radius: 18px; height: 40px; background: transparent; color: #22383D; }
+.year:hover { background: #E6F7F5; }
+.yearOn, .yearOn:hover { background: var(--cc-secondary, #14B8A6); color: #fff; font-weight: 600; }
+
+.typeArea { padding: 18px 24px 4px; min-height: 120px; }
+.typeLabel { display: block; font-size: 0.8rem; color: #4B6B72; margin-bottom: 4px; }
+.typeInput { width: 100%; border: 2px solid var(--cc-secondary, #14B8A6); border-radius: 8px; padding: 10px 12px; font-size: 1.05rem; color: #22383D; outline: none; }
+.typeError { color: #B42318; font-size: 0.82rem; margin-top: 6px; }
+
+.foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 16px; }
+.textButton { border: 0; background: transparent; color: var(--cc-primary, #054653); font-weight: 600; padding: 10px 14px; border-radius: 20px; }
+.textButton:hover:not(:disabled) { background: #E6F7F5; }
+.textButton:disabled { opacity: 0.4; }
