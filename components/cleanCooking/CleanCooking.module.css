@@ -311,5 +311,7 @@
 .modalForm :global(.form-label:not(.small)) { font-weight: 600; color: #17262D; }
 
 /* Period: From / To date boxes */
-.periodDate { width: auto !important; min-width: 150px; border-color: var(--cc-secondary, #14B8A6) !important; font-weight: 600; color: var(--cc-primary, #054653) !important; }
+.periodDate { display: inline-flex; align-items: center; min-width: 150px; padding: 4px 12px; border: 1px solid var(--cc-secondary, #14B8A6); border-radius: 8px; background: #fff; font-size: 0.875rem; font-weight: 600; color: var(--cc-primary, #054653); }
+.periodDate:hover { background: var(--cc-soft, #E6F7F5); }
+.periodDate:focus-visible { outline: 2px solid var(--cc-secondary, #14B8A6); outline-offset: 2px; }
 .publishedButton, .publishedButton:hover { background: #E6F4F3 !important; color: var(--cc-primary, #054653) !important; border-color: var(--cc-secondary, #14B8A6) !important; }

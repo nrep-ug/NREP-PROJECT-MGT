@@ -2,11 +2,14 @@
 
 /**
  * The one period choice for the Clean Cooking pages: a From and a To date,
- * each picked on the browser's own calendar. Either alone is enough (From →
- * today, project start → To). Older links with months or quarters still open.
+ * each picked in the date dialog (laid out like the phone's date picker).
+ * Either alone is enough (From → today, project start → To). Older links
+ * with months or quarters still open.
  */
-import { useMemo } from 'react';
-import { Button, Form } from 'react-bootstrap';
+import { useMemo, useState } from 'react';
+import { Button } from 'react-bootstrap';
+import DateDialog from '@/components/ui/DateDialog';
+import { formatDay } from '@/lib/calendarDays';
 import { monthOptions, rangeOf } from '@/lib/cleanCooking/period';
 import styles from './CleanCooking.module.css';
 
@@ -39,6 +42,7 @@ export default function PeriodPicker({ period, onChange, projectStart, undated =
   const maxDay = today();
   const from = period ? firstDayOf(period.from) : '';
   const to = period ? lastDayOf(period.to) : '';
+  const [picking, setPicking] = useState(null); // null | 'from' | 'to'
 
   // Half-typed dates are ignored; reversed dates are swapped.
   const change = (nextFrom, nextTo) => {
@@ -51,16 +55,29 @@ export default function PeriodPicker({ period, onChange, projectStart, undated =
     <div className={styles.periodBar}>
       <div className={`${styles.toolbarGroup} no-print`}>
         <span className={styles.periodLabel}><i className="bi bi-calendar3 me-1" />Period</span>
-        <Form.Label htmlFor="cc-period-from" className="small text-muted mb-0">From</Form.Label>
-        <Form.Control id="cc-period-from" type="date" size="sm" className={styles.periodDate} value={from} min={minDay} max={to || maxDay} onChange={(e) => change(e.target.value, to)} />
-        <Form.Label htmlFor="cc-period-to" className="small text-muted mb-0">To</Form.Label>
-        <Form.Control id="cc-period-to" type="date" size="sm" className={styles.periodDate} value={to} min={from || minDay} max={maxDay} onChange={(e) => change(from, e.target.value)} />
+        <span className="small text-muted">From</span>
+        <button type="button" className={styles.periodDate} onClick={() => setPicking('from')} aria-label={`From: ${from ? formatDay(from) : 'project start'}. Change`}>
+          <i className="bi bi-calendar-event me-2" />{from ? formatDay(from) : <span className="text-muted fw-normal">Start date</span>}
+        </button>
+        <span className="small text-muted">To</span>
+        <button type="button" className={styles.periodDate} onClick={() => setPicking('to')} aria-label={`To: ${to ? formatDay(to) : 'today'}. Change`}>
+          <i className="bi bi-calendar-event me-2" />{to ? formatDay(to) : <span className="text-muted fw-normal">End date</span>}
+        </button>
         {period
           ? <Button size="sm" variant="light" onClick={() => onChange(null)}><i className="bi bi-x-lg me-1" />Clear</Button>
           : <span className="small text-muted">All time</span>}
       </div>
       {undated && period && <div className="small text-muted no-print">This page always shows all time; the period doesn’t change it.</div>}
       <div className="d-none d-print-block fw-bold">Period: {period ? period.label : 'All time'}</div>
+      <DateDialog
+        show={Boolean(picking)}
+        title={picking === 'to' ? 'Select end date' : 'Select start date'}
+        value={picking === 'to' ? to : from}
+        min={picking === 'to' ? from || minDay : minDay}
+        max={picking === 'from' ? to || maxDay : maxDay}
+        onCancel={() => setPicking(null)}
+        onOk={(iso) => { if (picking === 'from') change(iso, to); else change(from, iso); setPicking(null); }}
+      />
     </div>
   );
 }
